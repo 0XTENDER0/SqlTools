@@ -1,0 +1,27 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Self-contained test runner for the Visual Studio-independent logic. Run with: dotnet run -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="..\..\SqlTools\Parsing\*.cs" />
+    <None Remove="sqltools.schema.sample.json" />
+    <Compile Include="..\..\SqlTools\Schema\DbSchema.cs" />
+    <Compile Include="..\..\SqlTools\Detection\SqlRegion.cs" />
+    <Compile Include="..\..\SqlTools\Detection\SqlRegionFinder.cs" />
+    <Compile Include="..\..\SqlTools\Detection\ResultClassIndex.cs" />
+    <Compile Include="..\..\SqlTools\Detection\FormatTarget.cs" />
+    <Compile Include="..\..\SqlTools\Detection\ClassEditor.cs" />
+    <Content Include="sqltools.schema.sample.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.12.0" />
+    <PackageReference Include="Microsoft.SqlServer.TransactSql.ScriptDom" Version="170.53.0" />
+  </ItemGroup>
+</Project>

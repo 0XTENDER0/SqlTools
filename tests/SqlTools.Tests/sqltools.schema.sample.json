@@ -1,0 +1,106 @@
+{
+  "database": "ERP",
+  "tables": [
+    {
+      "schema": "dbo",
+      "name": "Customers",
+      "columns": [
+        {
+          "name": "Id",
+          "type": "int",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "Name",
+          "type": "nvarchar(100)",
+          "nullable": false
+        },
+        {
+          "name": "Email",
+          "type": "nvarchar(200)",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "schema": "dbo",
+      "name": "Orders",
+      "columns": [
+        {
+          "name": "Id",
+          "type": "int",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "CustomerId",
+          "type": "int",
+          "nullable": false
+        },
+        {
+          "name": "Total",
+          "type": "decimal(18,2)",
+          "nullable": false
+        }
+      ],
+      "foreignKeys": [
+        {
+          "columns": [
+            "CustomerId"
+          ],
+          "refSchema": "dbo",
+          "refTable": "Customers",
+          "refColumns": [
+            "Id"
+          ]
+        }
+      ]
+    },
+    {
+      "schema": "dbo",
+      "name": "vw_OrderTotals",
+      "isView": true,
+      "columns": [
+        {
+          "name": "CustomerId",
+          "type": "int"
+        },
+        {
+          "name": "Total",
+          "type": "decimal(18,2)"
+        }
+      ]
+    }
+  ],
+  "procedures": [
+    {
+      "schema": "dbo",
+      "name": "usp_GetCustomerOrders"
+    }
+  ],
+  "databases": [
+    {
+      "database": "Archive",
+      "tables": [
+        {
+          "schema": "dbo",
+          "name": "OldOrders",
+          "columns": [
+            {
+              "name": "Id",
+              "type": "int",
+              "nullable": false,
+              "pk": true
+            },
+            {
+              "name": "Note",
+              "type": "nvarchar(200)",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

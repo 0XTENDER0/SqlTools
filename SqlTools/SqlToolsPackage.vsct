@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+  <Extern href="stdidcmd.h"/>
+  <Extern href="vsshlids.h"/>
+
+  <Commands package="guidSqlToolsPackage">
+    <Groups>
+      <Group guid="guidSqlToolsCmdSet" id="SqlToolsMenuGroup" priority="0x0600">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_TOOLS"/>
+      </Group>
+    </Groups>
+
+    <Buttons>
+      <Button guid="guidSqlToolsCmdSet" id="RefreshSchemaCommandId" priority="0x0100" type="Button">
+        <Parent guid="guidSqlToolsCmdSet" id="SqlToolsMenuGroup"/>
+        <Strings>
+          <ButtonText>Refresh SQL Tools schema</ButtonText>
+        </Strings>
+      </Button>
+    </Buttons>
+  </Commands>
+
+  <Symbols>
+    <GuidSymbol name="guidSqlToolsPackage" value="{60a3d331-7e46-46fe-b952-c0c02f3cceb3}"/>
+
+    <GuidSymbol name="guidSqlToolsCmdSet" value="{4b1c9ced-6ce8-4776-b55b-c2067285b486}">
+      <IDSymbol name="SqlToolsMenuGroup" value="0x1020"/>
+      <IDSymbol name="RefreshSchemaCommandId" value="0x0100"/>
+    </GuidSymbol>
+  </Symbols>
+</CommandTable>
