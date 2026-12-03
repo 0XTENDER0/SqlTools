@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
-    <Identity Version="3.1.0" Language="en-US" Publisher="Rabii Miraoui" Id="SqlToolsPlusPlus.60a3d331-7e46-46fe-b952-c0c02f3cceb3" />
+    <Identity Version="3.1.5" Language="en-US" Publisher="Rabii Miraoui" Id="SqlToolsPlusPlus.60a3d331-7e46-46fe-b952-c0c02f3cceb3" />
     <DisplayName>Sql Tools ++</DisplayName>
     <Description xml:space="preserve">SQL syntax highlighting, schema-aware completion, diagnostics and quick fixes for SQL inside C# strings. Internal tool.</Description>
     <Icon>Resources\Icon.png</Icon>
