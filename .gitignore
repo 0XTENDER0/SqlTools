@@ -344,3 +344,5 @@ healthchecksdb
 
 # Workflow environment file.
 .env
+/codebase.txt
+/dump-codebase.ps1
