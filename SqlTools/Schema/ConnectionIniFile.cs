@@ -8,19 +8,21 @@ namespace SqlTools.Schema
 {
     /// <summary>
     /// Writes a db.ini (the counterpart of <see cref="ConnectionIniReader"/>): the password is encrypted with Windows
-    /// DPAPI for the current user, as UTF-8 text without extra entropy, which is what the reader expects.
+    /// DPAPI, as UTF-8 text without extra entropy, "DPAPI:" + base64. By default with the machine scope, the same
+    /// as the PowerShell script and the reader of our internal tooling (so the file works in both); optionally
+    /// with the current-user scope.
     /// Does file I/O: call it off the UI thread (the folder may be a network share).
     /// </summary>
     internal static class ConnectionIniFile
     {
         /// <summary>"DPAPI:base64" for the password, or "" for an empty one.</summary>
-        public static string ProtectPassword(string password)
+        public static string ProtectPassword(string password, bool currentUserOnly = false)
         {
             if (string.IsNullOrEmpty(password)) return "";
             byte[] bytes = new UTF8Encoding(false).GetBytes(password);
             try
             {
-                byte[] blob = ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser);
+                byte[] blob = ProtectedData.Protect(bytes, null, currentUserOnly ? DataProtectionScope.CurrentUser : DataProtectionScope.LocalMachine);
                 return ConnectionIniParser.DpapiPrefix + Convert.ToBase64String(blob);
             }
             finally { Array.Clear(bytes, 0, bytes.Length); }
@@ -42,23 +44,16 @@ namespace SqlTools.Schema
             folder = (folder ?? "").Trim();
             if (folder.Length == 0) { error = "Choose the folder for the file."; return false; }
 
-            string temp = null;
             try
             {
                 path = PathFor(folder, connection.Name);
                 if (File.Exists(path) && !overwrite) { error = path + " already exists."; return false; }
 
-                Directory.CreateDirectory(folder);
-                string[] lines = ConnectionIniWriter.BuildLines(connection, ProtectPassword(connection.Password));
+                string[] lines = ConnectionIniWriter.BuildLines(connection, ProtectPassword(connection.Password, connection.CurrentUserOnly));
                 string text = string.Join(Environment.NewLine, lines) + Environment.NewLine;
 
-                // the temp name must not look like db.*.ini, or the reader could pick up a half-written file
-                temp = Path.Combine(folder, "~" + Path.GetFileName(path) + "." + Guid.NewGuid().ToString("N") + ".tmp");
-                File.WriteAllText(temp, text, new UTF8Encoding(false));
-
-                if (File.Exists(path)) File.Replace(temp, path, null);
-                else File.Move(temp, path);
-                temp = null;
+                // temp file + replace; the temp name does not look like db.*.ini, so the reader never picks up a half-written file
+                AtomicFile.WriteAllText(path, text, new UTF8Encoding(false));
 
                 ConnectionIniReader.Invalidate();
                 return true;
@@ -67,13 +62,6 @@ namespace SqlTools.Schema
             {
                 error = "Could not write " + (path ?? "the file") + ": " + ex.Message;
                 return false;
-            }
-            finally
-            {
-                if (temp != null)
-                {
-                    try { File.Delete(temp); } catch (Exception) { }
-                }
             }
         }
     }

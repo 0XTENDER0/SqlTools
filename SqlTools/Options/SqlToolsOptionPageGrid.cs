@@ -92,7 +92,7 @@ namespace SqlTools.Options
 
         [Category("Database schema")]
         [DisplayName("Connection folder (db.ini)")]
-        [Description("Folder that contains a db.ini file (one value per line: server, initial catalog, user, encrypted password) and optionally db.<name>.ini files for additional databases. The password is encrypted with Windows DPAPI for your account; create the file with tools/New-DbIni.ps1. When set, it replaces 'Connection string'. Leave empty to use 'Connection string'.")]
+        [Description("Folder that contains a db.ini file (one value per line: server, initial catalog, user, encrypted password) and optionally db.<name>.ini files for additional databases. The password is encrypted with Windows DPAPI; create the file with Tools > Create SQL Tools db.ini.... When set, it replaces 'Connection string'. Leave empty to use 'Connection string'.")]
         [Editor("System.Windows.Forms.Design.FolderNameEditor, System.Design", "System.Drawing.Design.UITypeEditor, System.Drawing")]
         public string ConnectionIniFolder { get; set; } = "";
 

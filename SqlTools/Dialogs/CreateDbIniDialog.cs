@@ -22,6 +22,7 @@ namespace SqlTools.Dialogs
         private readonly TextBox _user = new TextBox { Enabled = false };
         private readonly TextBox _password = new TextBox { Enabled = false, UseSystemPasswordChar = true };
         private readonly TextBox _confirm = new TextBox { Enabled = false, UseSystemPasswordChar = true };
+        private readonly CheckBox _userOnly = new CheckBox { Text = "Only my Windows account can decrypt the password (other tools and accounts cannot read it)", AutoSize = true, Enabled = false };
 
         /// <summary>The folder and the connection, valid once the dialog returned OK.</summary>
         public string Folder { get; private set; }
@@ -53,8 +54,8 @@ namespace SqlTools.Dialogs
             _extra.CheckedChanged += (s, e) => _name.Enabled = _extra.Checked;
             _sqlLogin.CheckedChanged += (s, e) =>
             {
-                _user.Enabled = _password.Enabled = _confirm.Enabled = _sqlLogin.Checked;
-                if (!_sqlLogin.Checked) { _user.Text = ""; _password.Text = ""; _confirm.Text = ""; }
+                _user.Enabled = _password.Enabled = _confirm.Enabled = _userOnly.Enabled = _sqlLogin.Checked;
+                if (!_sqlLogin.Checked) { _user.Text = ""; _password.Text = ""; _confirm.Text = ""; _userOnly.Checked = false; }
             };
 
             var table = new TableLayoutPanel { Dock = DockStyle.Top, ColumnCount = 3, AutoSize = true, Padding = new Padding(12, 12, 12, 0) };
@@ -89,10 +90,12 @@ namespace SqlTools.Dialogs
             Row("User:", _user);
             Row("Password:", _password);
             Row("Repeat password:", _confirm);
+            Wide(_userOnly);
             Wide(new Label
             {
-                Text = "The password is encrypted with Windows DPAPI for your Windows account. The file cannot be used on another account or machine, " +
-                       "and plain-text passwords are never written. Use a login that can only read metadata (VIEW DEFINITION), not sa.",
+                Text = "The password is encrypted with Windows DPAPI (machine scope unless you tick the box above), the same as our other tooling, so the file works there too. " +
+                       "It cannot be used on another machine, and plain-text passwords are never written. " +
+                       "Use a login that can only read metadata (VIEW DEFINITION), not sa; see docs/read-only-login.md.",
                 AutoSize = true,
                 MaximumSize = new Size(530, 0),
                 ForeColor = SystemColors.GrayText
@@ -121,7 +124,8 @@ namespace SqlTools.Dialogs
                 Database = _database.Text.Trim(),
                 User = _sqlLogin.Checked ? _user.Text.Trim() : "",
                 Password = _sqlLogin.Checked ? _password.Text : "",
-                Name = _extra.Checked ? _name.Text.Trim() : ""
+                Name = _extra.Checked ? _name.Text.Trim() : "",
+                CurrentUserOnly = _sqlLogin.Checked && _userOnly.Checked
             };
             if (_extra.Checked && connection.Name.Length == 0) { Complain("Enter a name for the additional database."); return; }
             if (_sqlLogin.Checked && connection.User.Length == 0) { Complain("Enter the SQL Server user, or untick the SQL Server login."); return; }

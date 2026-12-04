@@ -7,12 +7,15 @@ When something is finished, change its box and add a line to the "Done" log at t
 ## 0. Verify first (things changed without being able to build the extension)
 
 - [x] **V1** Build `SqlTools.csproj` in Visual Studio 2022/2026 and run `cd tests/SqlTools.Tests && dotnet run` (the new `ConnectionIniTests` are included).
-- [x] **V2** db.ini: create a file with `tools/New-DbIni.ps1` and check that the schema loads (Tools > Refresh SQL Tools schema). Also check an existing file whose password was encrypted by another tool: the reader assumes DPAPI + UTF-8 or UTF-16 text and no extra entropy.
+- [x] **V2** db.ini: create a file with **Tools > Create SQL Tools db.ini...** and check that the schema loads (Tools > Refresh SQL Tools schema). Also check an existing file whose password was encrypted by another tool: the reader assumes DPAPI + UTF-8 or UTF-16 text and no extra entropy.
 - [x] **V3** Options page: "Connection folder (db.ini)" shows a folder-browse button (the `FolderNameEditor` string-based editor attribute is untested).
 - [x] **V4** Changing the folder in the options (or editing db.ini on disk) reloads the schema without restarting VS.
 - [x] **V5** (S2) Break a db.ini (empty catalog, plain-text password, wrong folder): a warning appears in Output > "Sql Tools ++" and a note in the status bar, also right after VS starts, and again only when the problem changes. Fix it: "no problems any more" appears.
 - [x] **V6** (S3) Tools > "Create SQL Tools db.ini...": the dialog opens, Windows and SQL login both write a file that loads (Tools > Refresh SQL Tools schema), an existing file asks before it is replaced, "Use this folder" fills the option. Check that the file written for a SQL login is read back correctly (DPAPI, UTF-8).
 - [~] **V7** (S4) After the first load with the new build the cache file name changes (`schema-<16 hex>.json`); old `schema-*.json` files in `%LocalAppData%\SqlToolsPlusPlus` are orphaned and can be deleted once.
+
+- [~] **V8** (S3/S5/S6, db.ini blob) Create a db.ini with the dialog (machine scope, the default) and check that our internal tooling (`ReadIni` + `DecryptPassword`, `DataProtectionScope.LocalMachine`) reads it and connects; also that the schema loads here. Repeat with the "Only my Windows account" box ticked: it loads here, but the internal tool is expected to fail on it.
+- [~] **V9** (S6) After a schema load, `%LocalAppData%\SqlToolsPlusPlus` has `schema-<16 hex>.json`, no `~*.tmp` files, and the folder shows "not content indexed" (folder properties > Advanced). Two VS instances refreshing at the same time must not corrupt the file.
 
 ## 1. Connection and security
 
@@ -20,8 +23,8 @@ When something is finished, change its box and add a line to the "Done" log at t
 - [x] **S2** Show db.ini problems somewhere visible (status bar / output pane), not only in the "Refresh schema" message. Today a bad db.ini silently falls back to the old connection-string option.
 - [x] **S3** Optional: a "Create db.ini" command inside VS (so colleagues do not need PowerShell).
 - [x] **S4** Do not keep the plain password in the schema-service cache key (`Request.Key` contains the connection strings; hash it).
-- [ ] **S5** Docs for colleagues: read-only login with VIEW DEFINITION instead of `sa`.
-- [ ] **S6** Write the schema cache file atomically (temp file + replace) and consider excluding it from backups.
+- [x] **S5** Docs for colleagues: read-only login with VIEW DEFINITION instead of `sa`.
+- [~] **S6** Write the schema cache file atomically (temp file + replace) and consider excluding it from backups.
 
 ## 2. Bugs and correctness (from the code review)
 
@@ -89,3 +92,6 @@ When something is finished, change its box and add a line to the "Done" log at t
 | 2026-12-04 | S2 | `ConnectionIniReader.ProblemChanged` event (fires when the problem text changes), `Logging/SqlToolsLog` (Output pane "Sql Tools ++" + status bar, queued to the UI thread), `Logging/ConnectionProblemReporter` (says what is used instead: other files, the connection string option, or nothing). db.ini is also read at package start so a problem shows up before the first edit. The Refresh command now logs its result too. See V5. |
 | 2026-12-04 | S3 | Command "Create SQL Tools db.ini..." (Tools menu, id 0x0101): `Dialogs/CreateDbIniDialog`, text/validation in `Parsing/ConnectionIniWriter` (tested), DPAPI + atomic write in `Schema/ConnectionIniFile`. Offers to set the folder option and to load the schema. Writes exactly the four positional lines, no comments, so other tools reading the file still work. Tests: writer round-trips through `ConnectionIniParser`. See V6. |
 | 2026-12-04 | S4 | `Parsing/ConnectionKey`: the schema key is the SHA-256 of the connection strings + extra databases; the cache file name uses its first 16 hex characters. Tests added. The connection strings themselves are still needed in memory to connect (`Request.Connections`). See V7. |
+| 2026-12-04 | S5 | `docs/read-only-login.md`: which catalog views are read, T-SQL to create a login with only `VIEW DEFINITION` (SQL and Windows), how to check it, what it does not hide (module text). README links to it; the create dialog text mentions it. |
+| 2026-12-04 | S6 | `Parsing/AtomicFile` (flushed temp file `~name.<guid>.tmp` + `File.Replace`/`Move`, retries, tolerant reader, stale temp cleanup, tests). Used for the schema cache in `SqlSchemaService` and for db.ini in `ConnectionIniFile`. The cache folder gets `NotContentIndexed`. Backups: Windows has no attribute that every backup tool honours; the cache is in LocalAppData (not roamed, skipped by File History), so nothing more is done. See V9. |
+| 2026-12-04 | db.ini blob | The dialog wrote DPAPI **current-user** blobs, but the internal tool decrypts with `LocalMachine` only. The writer now uses the machine scope by default (`NewIniConnection.CurrentUserOnly`, checkbox in the dialog for the old behaviour); the reader tries machine scope first, then current user. Encoding is unchanged (UTF-8, no entropy, `DPAPI:` + base64), so only the scope flag differed; DPAPI blobs are never byte-identical anyway (random salt). `tools/New-DbIni.ps1` was not in the repository; references to it were replaced by the dialog. See V8. |

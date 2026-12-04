@@ -14,6 +14,11 @@ namespace SqlTools.Parsing
         public string Password = "";
         /// <summary>Empty = the main file (db.ini); otherwise db.&lt;Name&gt;.ini, an additional database.</summary>
         public string Name = "";
+        /// <summary>
+        /// false (default) = DPAPI machine scope: any account on this machine can decrypt, which is what our other tools expect.
+        /// true = only the current Windows user can decrypt.
+        /// </summary>
+        public bool CurrentUserOnly { get; set; }
     }
 
     /// <summary>

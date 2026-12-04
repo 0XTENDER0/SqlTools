@@ -153,7 +153,7 @@ namespace SqlTools
                 }
 
                 SqlToolsLog.Info("Created " + written + " (" + connection.Server + " / " + connection.Database +
-                                 (connection.User.Length == 0 ? ", Windows authentication" : ", user " + connection.User + ", password encrypted with DPAPI") + ").");
+                                 (connection.User.Length == 0 ? ", Windows authentication" : ", user " + connection.User + ", password encrypted with DPAPI, " + (connection.CurrentUserOnly ? "current user only" : "machine scope")) + ").");
 
                 await JoinableTaskFactory.SwitchToMainThreadAsync();
                 var page = (SqlToolsOptionPageGrid)GetDialogPage(typeof(SqlToolsOptionPageGrid));

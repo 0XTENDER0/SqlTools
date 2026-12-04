@@ -249,11 +249,34 @@ namespace SqlTools.Schema
 
         // ------------------------------------------------------------------------- disk cache
 
+        private static string CacheDirectory() =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SqlToolsPlusPlus");
+
         private static string CachePath(string key)
         {
             string name = ConnectionKey.ShortName(key);      // the key is already a hash: no password in memory or in the file name
-            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SqlToolsPlusPlus");
-            return Path.Combine(dir, "schema-" + name + ".json");
+            return Path.Combine(CacheDirectory(), "schema-" + name + ".json");
+        }
+
+        private static bool _cacheFolderPrepared;
+
+        /// <summary>
+        /// The cache lives in %LocalAppData% (never roamed; Windows File History skips AppData). The folder is also marked
+        /// "not content indexed" so the search indexer leaves it alone; files created in it inherit that. Windows has no
+        /// attribute that tells every backup tool to skip a folder, so this is best effort. Never throws.
+        /// </summary>
+        private static void PrepareCacheFolder(string dir)
+        {
+            if (_cacheFolderPrepared) return;
+            try
+            {
+                Directory.CreateDirectory(dir);
+                var attributes = File.GetAttributes(dir);
+                if ((attributes & FileAttributes.NotContentIndexed) == 0)
+                    File.SetAttributes(dir, attributes | FileAttributes.NotContentIndexed);
+            }
+            catch (Exception) { }
+            _cacheFolderPrepared = true;
         }
 
         private static DbSchema TryReadCache(string key)
@@ -262,7 +285,7 @@ namespace SqlTools.Schema
             {
                 string path = CachePath(key);
                 if (!File.Exists(path)) return null;
-                var schema = DbSchema.FromJson(File.ReadAllText(path), "cache");
+                var schema = DbSchema.FromJson(AtomicFile.ReadAllText(path), "cache");
                 schema.LoadedUtc = File.GetLastWriteTimeUtc(path);
                 return schema;
             }
@@ -274,8 +297,11 @@ namespace SqlTools.Schema
             try
             {
                 string path = CachePath(key);
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.WriteAllText(path, schema.ToJson());
+                string dir = Path.GetDirectoryName(path);
+                PrepareCacheFolder(dir);
+                // temp file + replace: a crash or a second VS instance never leaves a half-written cache
+                AtomicFile.WriteAllText(path, schema.ToJson(), new UTF8Encoding(false));
+                AtomicFile.DeleteStaleTemps(dir, TimeSpan.FromDays(1));
             }
             catch (Exception) { /* a cache that can't be written is not worth an error */ }
         }

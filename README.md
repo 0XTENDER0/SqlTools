@@ -14,6 +14,7 @@ Visual Studio extension that understands SQL inside C# strings (literals, verbat
 1. The nearest `sqltools.schema.json` above the file (see `tests/SqlTools.Tests/sqltools.schema.sample.json`), otherwise
 2. the database named in a `db.ini` in the **Connection folder** (see below), otherwise
 3. the SQL Server connection string in **Tools > Options > Sql Tools ++ > General > Database schema**, cached under `%LocalAppData%\SqlToolsPlusPlus`.
+The cache file is written atomically (temp file, then replace), and the folder is marked "not content indexed". It holds table and column names only, no password and no data.
 
 ### db.ini (connection with an encrypted password)
 Set **Connection folder (db.ini)** under *Tools > Options > Sql Tools ++ > General > Database schema*. The folder holds a `db.ini` with one value per line:
@@ -29,14 +30,13 @@ Leave the user (and password) lines empty for Windows authentication. Lines star
 Extra files named `db.<name>.ini` (for example `db.archive.ini`) are used as additional databases.
 Plain-text passwords are rejected on purpose.
 
-The password is encrypted with Windows DPAPI for the current Windows user, so the file cannot be reused on another account or machine.
-Everyone creates their own, either inside Visual Studio with **Tools > Create SQL Tools db.ini...** (asks for folder, server, database and login; it offers to set the folder option and load the schema), or with `tools/New-DbIni.ps1`:
+The password is encrypted with Windows DPAPI as `DPAPI:<base64>`, so the file cannot be reused on another machine.
+By default the **machine scope** is used (any account on that machine can decrypt it), which is the same format as the PowerShell script of our internal tooling, so one file works in both.
+The dialog has a checkbox to use the current-user scope instead; such a file is only readable by you, and not by tools that expect the machine scope.
+Create the file inside Visual Studio with **Tools > Create SQL Tools db.ini...** (asks for folder, server, database and login; it offers to set the folder option and load the schema).
+Note that a file for Windows authentication has blank user and password lines; Sql Tools ++ reads it, tools that skip blank lines do not.
 
-```
-.\tools\New-DbIni.ps1 -Server MYSERVER -Database ERP -User schema_reader -Folder C:\Users\me\SqlTools
-```
-
-Use a login that can only read metadata (VIEW DEFINITION), not `sa`.
+Because the machine scope protects the password only from other machines, not from other people on the same machine, **use a login that can only read metadata (VIEW DEFINITION), never `sa`**. See [docs/read-only-login.md](docs/read-only-login.md) for the T-SQL to create it and to check it.
 
 Refresh with **Tools > Refresh SQL Tools schema**. Problems with a db.ini (missing folder, bad line, password that cannot be decrypted) are written to **View > Output > Sql Tools ++** and shown in the status bar; the message also says what is used instead.
 

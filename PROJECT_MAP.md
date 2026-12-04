@@ -31,10 +31,11 @@ ITextSnapshot
 | `Options/SqlToolsOptionPageGrid.cs` | The settings (a `DialogPage`, legacy style; see TODO U1). Properties = options. `OnApply` bumps the options version. |
 | `Options/SqlToolsOptions.cs` | Thread-safe typed access to the settings with version-based caches (`GetDetection`, `GetCompletion`, `GetConnectionStrings` ...). Returns defaults until the package has loaded. |
 | `Schema/DbSchema.cs` | Schema model (tables, columns, FKs, procedures, other databases), JSON in/out, `FindTable`, `Fuzzy` ("did you mean"). |
-| `Schema/SqlSchemaService.cs` | Which schema applies: nearest `sqltools.schema.json`, else live DB (disk cache in `%LocalAppData%\SqlToolsPlusPlus`). Background loads, listeners for changes. |
+| `Schema/SqlSchemaService.cs` | Which schema applies: nearest `sqltools.schema.json`, else live DB (disk cache in `%LocalAppData%\SqlToolsPlusPlus`, written atomically). Background loads, listeners for changes. |
 | `Schema/SchemaLoader.cs` | Reads catalog views from SQL Server (tables/views, columns, FKs, procedures, extra databases). |
 | `Schema/ConnectionIniReader.cs` | db.ini folder: DPAPI password, background refresh, `Changed` and `ProblemChanged` events. Parsing is in `Parsing/ConnectionIniParser.cs`. |
-| `Schema/ConnectionIniFile.cs` | Writes a db.ini (DPAPI-encrypted password, temp file + move). Text and validation are in `Parsing/ConnectionIniWriter.cs`. |
+| `Schema/ConnectionIniFile.cs` | Writes a db.ini (DPAPI password, machine scope by default = same as the internal tooling; atomic write). Text and validation are in `Parsing/ConnectionIniWriter.cs`. |
+| `Parsing/AtomicFile.cs` | Atomic file write (temp + replace), tolerant read, stale temp cleanup. Used by the schema cache and db.ini. |
 | `Parsing/ConnectionKey.cs` | SHA-256 key for "which connections did this schema come from" (no password in the key or the cache file name). |
 | `Logging/` | `SqlToolsLog` (Output pane "Sql Tools ++" + status bar, any thread, never throws, never log passwords), `ConnectionProblemReporter` (db.ini problems). |
 | `Dialogs/CreateDbIniDialog.cs` | WinForms dialog of the "Create SQL Tools db.ini..." command (handler in `SqlToolsPackage`). |
@@ -46,7 +47,7 @@ ITextSnapshot
 | `QuickInfo/` | Hover info for tables/columns (`SqlQuickInfoSource`). |
 | `NaturalTextTaggers/`, `ClassExtensions/` | Leftovers of the original extension; nothing uses them (TODO B13). |
 | `tests/SqlTools.Tests/` | Console test runner (`dotnet run`, net8.0), no VS needed. |
-| `tools/New-DbIni.ps1` | Creates a db.ini with a DPAPI-encrypted password. |
+| `docs/read-only-login.md` | How to create the read-only SQL login (VIEW DEFINITION) the extension should use. |
 | `TODO.md` | Work list with stable ids and a done log. |
 
 ## Conventions and rules that matter
@@ -70,6 +71,7 @@ ITextSnapshot
 | Syntax errors | `Parsing/SqlSyntaxChecker.cs` (Microsoft ScriptDom) |
 | Slow typing | `Diagnostics/SqlDiagnosticsTagger.cs`, `Detection/SqlDocumentModel.cs`, TODO section 3 |
 | Connection / schema loading | `Schema/SqlSchemaService.cs`, `Schema/ConnectionIniReader.cs`, `Schema/SchemaLoader.cs` |
+| Read-only login for the schema | `docs/read-only-login.md` |
 | db.ini problems not visible / creating a db.ini | `Logging/ConnectionProblemReporter.cs`, `Schema/ConnectionIniFile.cs`, `Dialogs/CreateDbIniDialog.cs`, `SqlToolsPackage.cs` |
 
 ## Working with an assistant: what to upload to save effort

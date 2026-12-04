@@ -74,6 +74,8 @@ namespace SqlTools.Tests
             T.Eq("reader", back?.User, "ini writer: user round-trips");
             T.Eq("DPAPI:AAAA", back?.EncryptedPassword, "ini writer: password line round-trips");
 
+            T.Check(!new NewIniConnection().CurrentUserOnly, "ini writer: machine scope is the default (same as our internal tooling)");
+
             var win = ConnectionIniParser.Parse(ConnectionIniWriter.BuildLines(new NewIniConnection { Server = "srv", Database = "erp" }, ""), out err);
             T.Check(win != null && win.User == "" && win.EncryptedPassword == "", "ini writer: Windows authentication round-trips (blank user and password lines)");
             T.Check(!lines.Any(l => l.StartsWith("#") || l.StartsWith(";")), "ini writer: no comment lines");

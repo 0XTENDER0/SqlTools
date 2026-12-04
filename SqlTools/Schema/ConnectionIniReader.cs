@@ -12,8 +12,9 @@ namespace SqlTools.Schema
 {
     /// <summary>
     /// Finds connection strings in a folder the user chose in the options: "db.ini" is the main connection, any
-    /// "db.*.ini" (db.archive.ini ...) are additional ones. The password in those files is encrypted with Windows DPAPI
-    /// (current user), so a copied file is useless on another account or machine; see tools/New-DbIni.ps1.
+    /// "db.*.ini" (db.archive.ini ...) are additional ones. The password in those files is encrypted with Windows DPAPI:
+    /// machine scope by default (what "Create SQL Tools db.ini..." writes, same as our internal tooling) or current-user
+    /// scope. Either way a copied file is useless on another machine. Both scopes are accepted here.
     ///
     /// Read() never blocks: the folder may be a slow network share and callers include the UI thread. It returns what
     /// is cached and refreshes in the background; Changed is raised when the result differs.
@@ -218,7 +219,7 @@ namespace SqlTools.Schema
 
             if (!encoded.StartsWith(ConnectionIniParser.DpapiPrefix, StringComparison.OrdinalIgnoreCase))
             {
-                problem = "the password line must start with " + ConnectionIniParser.DpapiPrefix + " (plain-text passwords are not accepted; see tools/New-DbIni.ps1).";
+                problem = "the password line must start with " + ConnectionIniParser.DpapiPrefix + " (plain-text passwords are not accepted; create the file with Tools > Create SQL Tools db.ini...).";
                 return false;
             }
 
@@ -226,7 +227,7 @@ namespace SqlTools.Schema
             try { blob = Convert.FromBase64String(encoded.Substring(ConnectionIniParser.DpapiPrefix.Length).Trim()); }
             catch (FormatException) { problem = "the password after " + ConnectionIniParser.DpapiPrefix + " is not valid base64."; return false; }
 
-            foreach (var scope in new[] { DataProtectionScope.CurrentUser, DataProtectionScope.LocalMachine })
+            foreach (var scope in new[] { DataProtectionScope.LocalMachine, DataProtectionScope.CurrentUser })
             {
                 try
                 {
@@ -236,7 +237,7 @@ namespace SqlTools.Schema
                 catch (CryptographicException) { }
             }
 
-            problem = "the password could not be decrypted. It was probably encrypted by another Windows user or on another machine; create it again with tools/New-DbIni.ps1.";
+            problem = "the password could not be decrypted. It was probably encrypted on another machine (or by another Windows user, if it was created for the current user only); create it again with Tools > Create SQL Tools db.ini....";
             return false;
         }
     }
