@@ -30,14 +30,14 @@ namespace SqlTools.Dialogs
         public CreateDbIniDialog(string suggestedFolder)
         {
             Text = "Create SQL Tools db.ini";
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
             StartPosition = FormStartPosition.CenterParent;
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
             AutoScaleMode = AutoScaleMode.Dpi;
             Font = SystemFonts.MessageBoxFont;
-            ClientSize = new Size(560, 420);
+            ClientSize = new Size(700, 520);
 
             _folder.Text = string.IsNullOrWhiteSpace(suggestedFolder)
                 ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "SqlTools")
