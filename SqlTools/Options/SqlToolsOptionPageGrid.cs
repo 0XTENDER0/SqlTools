@@ -91,8 +91,14 @@ namespace SqlTools.Options
         // ---------------------------------------------------------------- Schema
 
         [Category("Database schema")]
+        [DisplayName("Connection folder (db.ini)")]
+        [Description("Folder that contains a db.ini file (one value per line: server, initial catalog, user, encrypted password) and optionally db.<name>.ini files for additional databases. The password is encrypted with Windows DPAPI for your account; create the file with tools/New-DbIni.ps1. When set, it replaces 'Connection string'. Leave empty to use 'Connection string'.")]
+        [Editor("System.Windows.Forms.Design.FolderNameEditor, System.Design", "System.Drawing.Design.UITypeEditor, System.Drawing")]
+        public string ConnectionIniFolder { get; set; } = "";
+
+        [Category("Database schema")]
         [DisplayName("Connection string (SQL Server)")]
-        [Description("Used to read table and column names for suggestions. Only metadata is read, nothing is changed. Prefer Integrated Security: this value is stored unencrypted in your Visual Studio settings. A sqltools.schema.json file next to your code overrides this.")]
+        [Description("Used to read table and column names for suggestions. Only metadata is read, nothing is changed. Prefer a db.ini in 'Connection folder' (encrypted password) or Integrated Security: this value is stored unencrypted in your Visual Studio settings. A sqltools.schema.json file next to your code overrides this.")]
         public string ConnectionString { get; set; } = "";
         [Category("Database schema")]
         [DisplayName("Additional connection strings")]
@@ -216,6 +222,7 @@ namespace SqlTools.Options
             base.OnApply(e);
             ApplyIndexSettings();
             SqlToolsOptions.NotifyApplied();
+            ConnectionIniReader.Invalidate();
             SqlSchemaService.Instance.OnOptionsChanged();
             ResultClassIndex.Instance.Invalidate();
         }

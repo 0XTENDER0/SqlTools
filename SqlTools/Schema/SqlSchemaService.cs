@@ -43,6 +43,12 @@ namespace SqlTools.Schema
         private readonly ConcurrentDictionary<string, DirEntry> _dirs = new ConcurrentDictionary<string, DirEntry>(StringComparer.OrdinalIgnoreCase);
         private readonly List<WeakReference<ISchemaListener>> _listeners = new List<WeakReference<ISchemaListener>>();
 
+        private SqlSchemaService()
+        {
+            // the db.ini folder is read in the background; when it turns out to hold something new, start over
+            ConnectionIniReader.Changed += OnOptionsChanged;
+        }
+
         public string LastError => _lastError;
 
         public void AddListener(ISchemaListener listener)
@@ -123,9 +129,9 @@ namespace SqlTools.Schema
             public string Key;
         }
 
-        private static Request CurrentRequest()
+        private static Request CurrentRequest(bool fresh = false)
         {
-            var conns = SqlToolsOptions.GetConnectionStrings();
+            var conns = SqlToolsOptions.GetConnectionStrings(fresh);
             if (conns.Length == 0) return null;
             var extra = SqlToolsOptions.GetAdditionalDatabases();
             return new Request
@@ -190,11 +196,14 @@ namespace SqlTools.Schema
         /// <summary>Forced re-read for the Tools menu command. Returns a message for the user.</summary>
         public async Task<string> RefreshAsync()
         {
-            var request = CurrentRequest();
+            // reads db.ini from disk: keep that off the UI thread
+            var request = await Task.Run(() => CurrentRequest(true)).ConfigureAwait(false);
             if (request == null)
             {
-                return "No connection string is configured.\n\nSet one under Tools > Options > Sql Tools > Database schema, or put a " +
-                       SchemaFileName + " file next to your code.";
+                string iniProblem = ConnectionIniReader.LastError;
+                return "No connection string is configured.\n\nSet a connection folder (db.ini) or a connection string under Tools > Options > Sql Tools ++ > Database schema, or put a " +
+                       SchemaFileName + " file next to your code." +
+                       (iniProblem != null ? "\n\nProblem with db.ini:\n" + iniProblem : "");
             }
 
             try
@@ -208,7 +217,8 @@ namespace SqlTools.Schema
                 string others = schema.Databases.Count == 0 ? "" :
                     "\nOther databases: " + string.Join(", ", schema.Databases.Select(d => d.Database + " (" + d.Tables.Count + " tables/views)")) + ".";
                 return "Loaded " + schema.Tables.Count + " tables/views and " + schema.Procedures.Count + " stored procedures." + others +
-                       (schema.Notes != null ? "\n\n" + schema.Notes : "") + "\n\n" +
+                       (schema.Notes != null ? "\n\n" + schema.Notes : "") +
+                       (ConnectionIniReader.LastError != null ? "\n\nNote, db.ini was not used:\n" + ConnectionIniReader.LastError : "") + "\n\n" +
                        "A copy was saved to:\n" + CachePath(request.Key) + "\n(copy it next to your code as " + SchemaFileName + " to share it).";
             }
             catch (Exception ex)

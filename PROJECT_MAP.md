@@ -1,0 +1,75 @@
+# Sql Tools ++ : project map
+
+A short guide to the code so a contributor (or an assistant in a new session) does not have to read all ~9,000 lines first.
+Keep it current (see TODO H3). Line counts are approximate.
+
+## What it is
+A Visual Studio extension (net48, VS 2022 17.12+) that understands SQL inside C# strings: colouring, schema-aware completion,
+squiggles for unknown tables/columns, T-SQL syntax errors, checks on interpolated `{values}`, hover info, quick fixes
+(rename, wrap, "Copy C# class", Format SQL). Origin: a fork of an older SqlTools extension, rewritten (see LICENSE.md).
+The target code base is an ERP with verbatim C# SQL strings and its own value wrappers (`mn.sql_str`, `mn.sql_num` ...).
+
+## Data flow (one keystroke)
+```
+ITextSnapshot
+  -> Detection/SqlDocumentModel      Roslyn syntax tree per buffer, updated incrementally; caches regions per snapshot
+  -> Detection/SqlRegionFinder       string literal / interpolated string / "a"+b+"c" -> SqlRegion, with a detection tier
+       Parsing/VirtualSqlText        C# literal text rewritten to SQL text of the SAME LENGTH (offsets map 1:1 to the buffer);
+                                     {holes} become the char \u0001; segments map virtual offsets back to buffer positions
+  -> Parsing/SqlLexer                tokens (never throws, never loops forever)
+  -> Parsing/SqlModel (Builder)      scopes, table sources, aliases, CTEs, derived tables, column references
+  -> engines (all pure, no VS types):
+       SqlHighlighter (colours)  SqlCompletionEngine (suggestions)  SqlDiagnosticsEngine (unknown table/column, ambiguity)
+       SqlHoleChecks (interpolated values)  SqlSyntaxChecker (ScriptDom)  SqlResultMapping (+ ResultClassIndex)  SqlFormatter
+  -> VS layer turns results into classification spans / error tags / completion items / quick fixes
+```
+
+## Folders and files
+| Path | Role |
+|---|---|
+| `SqlToolsPackage.cs`, `.vsct` | AsyncPackage: hosts the options page and the "Refresh SQL Tools schema" command. Editor features are MEF parts and do not need it. |
+| `Options/SqlToolsOptionPageGrid.cs` | The settings (a `DialogPage`, legacy style; see TODO U1). Properties = options. `OnApply` bumps the options version. |
+| `Options/SqlToolsOptions.cs` | Thread-safe typed access to the settings with version-based caches (`GetDetection`, `GetCompletion`, `GetConnectionStrings` ...). Returns defaults until the package has loaded. |
+| `Schema/DbSchema.cs` | Schema model (tables, columns, FKs, procedures, other databases), JSON in/out, `FindTable`, `Fuzzy` ("did you mean"). |
+| `Schema/SqlSchemaService.cs` | Which schema applies: nearest `sqltools.schema.json`, else live DB (disk cache in `%LocalAppData%\SqlToolsPlusPlus`). Background loads, listeners for changes. |
+| `Schema/SchemaLoader.cs` | Reads catalog views from SQL Server (tables/views, columns, FKs, procedures, extra databases). |
+| `Schema/ConnectionIniReader.cs` | db.ini folder: DPAPI password, background refresh, `Changed` event. Parsing is in `Parsing/ConnectionIniParser.cs`. |
+| `Detection/` | Finds SQL in C#: `SqlDocumentModel`, `SqlRegionFinder` (name/API/comment/attribute hints, result type of `GetRecordAsync<Foo>`), `SqlRegion`, `ResultClassIndex` (properties of result classes scanned from the .cs files of the solution folder), `ClassEditor` (adds a property to a class), `FormatTarget`. |
+| `Parsing/` | The language engines listed above plus `SqlVocabulary` (keywords, functions, types), `SqlHeuristics` (name and content heuristics), `SqlSelectList` (columns a SELECT produces; derived tables/CTEs). **VS-independent: keep it that way.** |
+| `Classifiers/` | `SqlClassifier` (colours), classification type/format definitions. |
+| `Completions/` | `SqlCompletionSource` (async completion). |
+| `Diagnostics/` | `SqlDiagnosticsService` (runs all checks, maps to buffer positions), `SqlDiagnosticsTagger` (squiggles), `SqlQuickFixes` (Ctrl+. actions). |
+| `QuickInfo/` | Hover info for tables/columns (`SqlQuickInfoSource`). |
+| `NaturalTextTaggers/`, `ClassExtensions/` | Leftovers of the original extension; nothing uses them (TODO B13). |
+| `tests/SqlTools.Tests/` | Console test runner (`dotnet run`, net8.0), no VS needed. |
+| `tools/New-DbIni.ps1` | Creates a db.ini with a DPAPI-encrypted password. |
+| `TODO.md` | Work list with stable ids and a done log. |
+
+## Conventions and rules that matter
+- **Offsets**: anything in `Parsing/` works on virtual text offsets. Only `VirtualSqlText` / `SqlRegion` convert to buffer positions. Never assume virtual offset == buffer offset.
+- **Threading**: classifier, tagger and completion are called from several threads. Never block on I/O or the network in them: schema, class index and db.ini all load in the background and notify listeners (`ISchemaListener`, `IClassIndexListener`, `ConnectionIniReader.Changed`) when ready. Until then lookups return null ("unknown"), and checks must stay quiet when something is unknown.
+- **Never throw into the editor**: editor entry points wrap everything in try/catch and fail soft (no colour, no squiggle). There is no logging yet (TODO B14).
+- **Adding an option**: property in `SqlToolsOptionPageGrid` -> typed getter or cache in `SqlToolsOptions` (bump/consume `Version`) -> use it. Keep the property names stable (saved settings).
+- **Caches**: regions are cached per snapshot in `SqlDocumentModel`; tokenising is memoised by text in `SqlRegion.Memo`; ScriptDom results by text in `SqlSyntaxChecker`.
+- **Tests**: `tests/SqlTools.Tests.csproj` compiles `SqlTools/Parsing/*.cs` and a fixed list of Detection/Schema files (no Visual Studio assemblies). New logic that can be tested without VS belongs in `Parsing/` (picked up automatically) or must be added to that list. Helpers: `T.Check`, `T.Eq`, `T.Schema()` (sample schema). Register a new test class in `Program.cs`.
+- **Files**: LF line endings, UTF-8. Patches are plain unified diffs (`git apply`), no author or commit metadata.
+
+## Where to look for common requests
+| Request | Start here |
+|---|---|
+| A string is (not) detected as SQL | `Detection/SqlRegionFinder.cs` (`DetectHint`), `Parsing/SqlHeuristics.cs`, option "Detection sensitivity" |
+| Wrong colour | `Parsing/SqlHighlighter.cs`, `Parsing/SqlVocabulary.cs` |
+| Completion item missing/wrong | `Parsing/SqlCompletionEngine.cs` (`Analyze` = what is at the caret, `BuildItems` = what to offer) |
+| False or missing "unknown table/column" | `Parsing/SqlDiagnosticsEngine.cs`, `Parsing/SqlModel.cs`, `Parsing/SqlSelectList.cs`, schema content (`Schema/`) |
+| Warnings about `{values}` | `Parsing/SqlHoleChecks.cs` (wrappers/safe expressions are options) |
+| Result class warnings, "Copy C# class" | `Parsing/SqlResultMapping.cs`, `Detection/ResultClassIndex.cs`, `Diagnostics/SqlQuickFixes.cs` |
+| Syntax errors | `Parsing/SqlSyntaxChecker.cs` (Microsoft ScriptDom) |
+| Slow typing | `Diagnostics/SqlDiagnosticsTagger.cs`, `Detection/SqlDocumentModel.cs`, TODO section 3 |
+| Connection / schema loading | `Schema/SqlSchemaService.cs`, `Schema/ConnectionIniReader.cs`, `Schema/SchemaLoader.cs` |
+
+## Working with an assistant: what to upload to save effort
+- Always: `PROJECT_MAP.md` and `TODO.md`, and say which TODO ids to work on.
+- Then only the folders that the id touches (the table above says which). For "review everything" requests upload the whole source.
+- Leave out: `bin/`, `obj/`, `.vs/`, `.git/`, `packages/`, `*.png` (Resources), `.vsix` files.
+- If you changed files after the last patch, mention it or upload those files again; a patch is made against the zip you upload.
+- Say whether you built and ran the tests since the last patch (TODO "Verify first" items).

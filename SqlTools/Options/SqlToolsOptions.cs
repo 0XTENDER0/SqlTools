@@ -1,6 +1,7 @@
 using Microsoft.VisualStudio.Shell;
 using SqlTools.Detection;
 using SqlTools.Parsing;
+using SqlTools.Schema;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -69,11 +70,27 @@ namespace SqlTools.Options
             _detectionVersion = v;
             return fresh;
         }
-        /// <summary>The main connection string followed by the additional ones (duplicates removed).</summary>
-        public static string[] GetConnectionStrings()
+        /// <summary>
+        /// The main connection string followed by the additional ones (duplicates removed). When a connection folder is set,
+        /// its db.ini (and db.*.ini) come first and replace the "Connection string" option; if the folder holds nothing usable
+        /// the option is used as before. While the folder is still being read nothing is returned, so no schema load starts
+        /// against the wrong database. <paramref name="fresh"/> reads the disk now (only call it off the UI thread).
+        /// </summary>
+        public static string[] GetConnectionStrings(bool fresh = false)
         {
             var list = new List<string>();
-            if (!string.IsNullOrWhiteSpace(Current.ConnectionString)) list.Add(Current.ConnectionString.Trim());
+            var o = Current;
+            string folder = o.ConnectionIniFolder;
+
+            string[] fromIni = null;
+            if (!string.IsNullOrWhiteSpace(folder))
+            {
+                fromIni = fresh ? ConnectionIniReader.ReadFresh(folder) : ConnectionIniReader.Read(folder);
+                if (fromIni == null) return new string[0];          // first read still running; Changed will trigger a reload
+            }
+
+            if (fromIni != null && fromIni.Length > 0) list.AddRange(fromIni);
+            else if (!string.IsNullOrWhiteSpace(o.ConnectionString)) list.Add(o.ConnectionString.Trim());
             foreach (var raw in (Current.AdditionalConnectionStrings ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 string line = raw.Trim();

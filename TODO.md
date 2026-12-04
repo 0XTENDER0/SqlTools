@@ -1,0 +1,85 @@
+# Sql Tools ++ : TODO
+
+Status legend: `[x]` done, `[~]` done but not yet verified on a Windows machine with Visual Studio, `[ ]` open.
+Ids (B1, P2 ...) are stable: refer to them when asking for work, and add new items at the bottom of a section.
+When something is finished, change its box and add a line to the "Done" log at the end.
+
+## 0. Verify first (things changed without being able to build the extension)
+
+- [~] **V1** Build `SqlTools.csproj` in Visual Studio 2022/2026 and run `cd tests/SqlTools.Tests && dotnet run` (the new `ConnectionIniTests` are included).
+- [~] **V2** db.ini: create a file with `tools/New-DbIni.ps1` and check that the schema loads (Tools > Refresh SQL Tools schema). Also check an existing file whose password was encrypted by another tool: the reader assumes DPAPI + UTF-8 or UTF-16 text and no extra entropy.
+- [~] **V3** Options page: "Connection folder (db.ini)" shows a folder-browse button (the `FolderNameEditor` string-based editor attribute is untested).
+- [~] **V4** Changing the folder in the options (or editing db.ini on disk) reloads the schema without restarting VS.
+
+## 1. Connection and security
+
+- [x] **S1** Connection from a folder: `db.ini` (+ `db.<name>.ini` for extra databases), DPAPI-encrypted password, plain text rejected, read in the background (never blocks the UI thread).
+- [ ] **S2** Show db.ini problems somewhere visible (status bar / output pane), not only in the "Refresh schema" message. Today a bad db.ini silently falls back to the old connection-string option.
+- [ ] **S3** Optional: a "Create db.ini" command inside VS (so colleagues do not need PowerShell).
+- [ ] **S4** Do not keep the plain password in the schema-service cache key (`Request.Key` contains the connection strings; hash it).
+- [ ] **S5** Docs for colleagues: read-only login with VIEW DEFINITION instead of `sa`.
+- [ ] **S6** Write the schema cache file atomically (temp file + replace) and consider excluding it from backups.
+
+## 2. Bugs and correctness (from the code review)
+
+- [ ] **B1** Synonyms (`sys.synonyms`), table-valued functions and scalar functions are not in the schema, so queries on synonyms get "Unknown table or view". Load them (resolve a synonym to its target's columns) or add an ignore list.
+- [ ] **B2** A login without VIEW DEFINITION loads an incomplete schema without any hint. Warn in the load message when counts look too low.
+- [ ] **B3** `DbSchema.BuildIndex` publishes a half-filled dictionary (race with `EnsureIndex`). Build into locals, assign at the end.
+- [ ] **B4** `SqlToolsOptions.GetDetection/GetCompletion/GetHoleChecks/GetDatabaseAliases` write the cached object and its version as two statics. Store both in one immutable object.
+- [ ] **B5** `SqlToolsOptions.Attach` should call `SqlSchemaService.Instance.OnOptionsChanged()` so squiggles appear right after VS starts, without needing an edit.
+- [ ] **B6** `SqlDiagnosticsTagger.StructuralChars` lacks `\n`, `\r`, `'` that `SqlClassifier` has; stale squiggles after some edits.
+- [ ] **B7** `ResultClassIndex` keys classes by simple name (same name in two namespaces is merged) and only sees public properties.
+- [ ] **B8** `SqlToolsPackage.OnRefreshSchema` is fire-and-forget without try/catch (`FileAndForget`).
+- [ ] **B9** Lexer: a `--` comment ends at an interpolation hole (rest of the comment is lexed as SQL); `$action` lexes as operator + word.
+- [ ] **B10** `SqlSyntaxChecker` always uses `TSql160Parser`; make the SQL Server version a setting.
+- [ ] **B11** Manifest version 3.1.5 vs `AssemblyInfo` 3.1.0.0; verify the `MPF.16.0 [16.0,17.0)` dependency for a VS 2022+/2026 target.
+- [ ] **B12** `SqlCompletionSourceProvider.cache` is a plain `Dictionary` (not thread-safe).
+- [ ] **B13** Delete dead code: `NaturalTextTaggers/` and `ClassExtensions/MiscExtensions.cs` (nothing consumes `NaturalTextTag`).
+- [ ] **B14** No logging: 36 `catch (Exception)` blocks swallow everything and `SqlSchemaService.LastError` is never shown. Add an output pane / ActivityLog.
+
+## 3. Performance
+
+- [ ] **P1** `ResultClassIndex.FindRoot` enumerates the file system (up to 10 folders) on every lookup. Cache per directory.
+- [ ] **P2** `ResultClassIndex.Refresh` calls `File.GetLastWriteTimeUtc` per class on every lookup. Throttle (like `SqlSchemaService.FileStatInterval`).
+- [ ] **P3** `ResultClassIndex` rescans the whole tree every 30 s when a type is not found (generic `T`, classes from other repos). Add a negative cache.
+- [ ] **P4** `SqlDiagnosticsTagger.GetTags` runs model build + checks synchronously; the quick-fix source recomputes on every caret move. Cache results per (snapshot version, region) and share them; debounce typing.
+- [ ] **P5** `SqlDocumentModel.Parse` copies the whole file 3 times per keystroke (`GetText`, `ToString`, compare); big files hit the large object heap. Verify incrementally less often, or use a snapshot-backed `SourceText`. Also parses inside a lock.
+- [ ] **P6** `SqlRegion.Memo` (20,000 entries) and `SqlSyntaxChecker.Cache` (2,000) are bounded by count, keyed by full text. Use a character budget + LRU, or hash keys.
+- [ ] **P7** `DbTable.FindColumn` is a linear scan, used per token in `CheckUnqualified`. Add a dictionary per table. Hoist `ToLowerInvariant` out of the `Fuzzy.Closest` loop.
+- [ ] **P8** Completion rebuilds every table item per keystroke; cache the item list per schema/context.
+- [ ] **P9** `SqlRegionFinder.ResultTypeOfVariable` walks the whole class for field strings (`const string Sql = "..."`).
+- [ ] **P10** Load extra databases in parallel in `SchemaLoader`.
+
+## 4. Features (ordered by expected value)
+
+- [ ] **F1** "Where is this column used?": index all SQL strings in the solution, find usages of a table/column.
+- [ ] **F2** Schema drift report: diff cached vs live schema (or two schema.json) and list affected strings (needs F1).
+- [ ] **F3** "Validate against server": `sp_describe_first_result_set` + `SET PARSEONLY` on the string under the caret; exact result columns/types for the result-class check and "Copy C# class".
+- [ ] **F4** Safety lints: UPDATE/DELETE without WHERE, `SELECT *`, function on a column in WHERE, varchar column vs N'' literal.
+- [ ] **F5** Per-repo config file (`sqltools.config.json`) for wrappers, safe expressions, database constants, attribute names, instead of per-user options.
+- [ ] **F6** Synonym / function / procedure-parameter support in completion and hover (`EXEC proc` parameters). Related to B1.
+- [ ] **F7** Quick fixes: expand `SELECT *`, generate INSERT/UPDATE for a table, rename alias in the string.
+- [ ] **F8** Optional "convert to parameters" quick fix (configurable templates, because the wrappers are non-standard).
+- [ ] **F9** Formatter that keeps comments (today it refuses when there are comments).
+- [ ] **F10** Status-bar indicator: schema loaded / age / last error.
+
+## 5. Settings page and UI
+
+- [ ] **U1** Move the options to the Visual Studio 2026 settings experience. Today `SqlToolsOptionPageGrid` is a `DialogPage`, which VS 2026 shows with the banner "These settings haven't been migrated yet" and opens in the legacy Options dialog. Notes from a first look (verify against current docs before starting):
+  - VisualStudio.Extensibility has a settings API (`SettingCategory`, `Setting.*`, `SettingsDefinition`/`SettingsPage` in the out-of-process model); VS 2026 18.12 SDK mentions support for the "unified settings experience".
+  - Unknown yet: whether an in-process VSSDK package (as this extension is) can contribute to it directly or needs a hybrid (in-process package + VisualStudio.Extensibility part). Needs a spike.
+  - Keep all option reads behind `SqlToolsOptions` so the storage can change without touching the rest of the code.
+  - Keep the old `DialogPage` working until the new page is verified (settings migration, keep property names).
+- [ ] **U2** Group the options (Detection, IntelliSense, Database schema, Syntax, Interpolated values) the same way in the new page.
+
+## 6. Housekeeping
+
+- [ ] **H1** CI pipeline: build the vsix and run `dotnet run` in `tests/SqlTools.Tests`.
+- [ ] **H2** Bump the manifest version on every release (VS only updates an installed extension when the version is higher).
+- [ ] **H3** Keep `PROJECT_MAP.md` up to date when files are added, moved or removed.
+
+## Done log
+
+| Date | Item | Notes |
+|------|------|-------|
+| 2026-12-04 | S1 | db.ini reader, `ConnectionIniParser` + tests, `tools/New-DbIni.ps1`, option "Connection folder (db.ini)", README section. Parser tests and reader logic were run outside VS (see V1 to V4 for what still needs checking). |

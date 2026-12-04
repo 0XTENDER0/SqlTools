@@ -12,7 +12,31 @@ Visual Studio extension that understands SQL inside C# strings (literals, verbat
 
 ## Schema source
 1. The nearest `sqltools.schema.json` above the file (see `tests/SqlTools.Tests/sqltools.schema.sample.json`), otherwise
-2. the SQL Server connection string in **Tools > Options > Sql Tools ++ > General**, cached under `%LocalAppData%\SqlToolsPlusPlus`.
+2. the database named in a `db.ini` in the **Connection folder** (see below), otherwise
+3. the SQL Server connection string in **Tools > Options > Sql Tools ++ > General > Database schema**, cached under `%LocalAppData%\SqlToolsPlusPlus`.
+
+### db.ini (connection with an encrypted password)
+Set **Connection folder (db.ini)** under *Tools > Options > Sql Tools ++ > General > Database schema*. The folder holds a `db.ini` with one value per line:
+
+```
+SERVER\INSTANCE
+InitialCatalog
+user
+DPAPI:<encrypted password>
+```
+
+Leave the user (and password) lines empty for Windows authentication. Lines starting with `#` or `;` are comments.
+Extra files named `db.<name>.ini` (for example `db.archive.ini`) are used as additional databases.
+Plain-text passwords are rejected on purpose.
+
+The password is encrypted with Windows DPAPI for the current Windows user, so the file cannot be reused on another account or machine.
+Everyone creates their own with `tools/New-DbIni.ps1`:
+
+```
+.\tools\New-DbIni.ps1 -Server MYSERVER -Database ERP -User schema_reader -Folder C:\Users\me\SqlTools
+```
+
+Use a login that can only read metadata (VIEW DEFINITION), not `sa`.
 
 Refresh with **Tools > Refresh SQL Tools schema**.
 
