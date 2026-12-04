@@ -220,6 +220,12 @@ namespace SqlTools.Options
         protected override void OnApply(PageApplyEventArgs e)
         {
             base.OnApply(e);
+            ApplyChanges();
+        }
+
+        /// <summary>What happens after the settings changed (also used when a command changes a setting without the dialog).</summary>
+        internal void ApplyChanges()
+        {
             ApplyIndexSettings();
             SqlToolsOptions.NotifyApplied();
             ConnectionIniReader.Invalidate();

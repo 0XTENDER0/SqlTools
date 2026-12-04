@@ -27,13 +27,17 @@ ITextSnapshot
 ## Folders and files
 | Path | Role |
 |---|---|
-| `SqlToolsPackage.cs`, `.vsct` | AsyncPackage: hosts the options page and the "Refresh SQL Tools schema" command. Editor features are MEF parts and do not need it. |
+| `SqlToolsPackage.cs`, `.vsct` | AsyncPackage: hosts the options page and the "Refresh SQL Tools schema" and "Create SQL Tools db.ini..." commands. Editor features are MEF parts and do not need it. |
 | `Options/SqlToolsOptionPageGrid.cs` | The settings (a `DialogPage`, legacy style; see TODO U1). Properties = options. `OnApply` bumps the options version. |
 | `Options/SqlToolsOptions.cs` | Thread-safe typed access to the settings with version-based caches (`GetDetection`, `GetCompletion`, `GetConnectionStrings` ...). Returns defaults until the package has loaded. |
 | `Schema/DbSchema.cs` | Schema model (tables, columns, FKs, procedures, other databases), JSON in/out, `FindTable`, `Fuzzy` ("did you mean"). |
 | `Schema/SqlSchemaService.cs` | Which schema applies: nearest `sqltools.schema.json`, else live DB (disk cache in `%LocalAppData%\SqlToolsPlusPlus`). Background loads, listeners for changes. |
 | `Schema/SchemaLoader.cs` | Reads catalog views from SQL Server (tables/views, columns, FKs, procedures, extra databases). |
-| `Schema/ConnectionIniReader.cs` | db.ini folder: DPAPI password, background refresh, `Changed` event. Parsing is in `Parsing/ConnectionIniParser.cs`. |
+| `Schema/ConnectionIniReader.cs` | db.ini folder: DPAPI password, background refresh, `Changed` and `ProblemChanged` events. Parsing is in `Parsing/ConnectionIniParser.cs`. |
+| `Schema/ConnectionIniFile.cs` | Writes a db.ini (DPAPI-encrypted password, temp file + move). Text and validation are in `Parsing/ConnectionIniWriter.cs`. |
+| `Parsing/ConnectionKey.cs` | SHA-256 key for "which connections did this schema come from" (no password in the key or the cache file name). |
+| `Logging/` | `SqlToolsLog` (Output pane "Sql Tools ++" + status bar, any thread, never throws, never log passwords), `ConnectionProblemReporter` (db.ini problems). |
+| `Dialogs/CreateDbIniDialog.cs` | WinForms dialog of the "Create SQL Tools db.ini..." command (handler in `SqlToolsPackage`). |
 | `Detection/` | Finds SQL in C#: `SqlDocumentModel`, `SqlRegionFinder` (name/API/comment/attribute hints, result type of `GetRecordAsync<Foo>`), `SqlRegion`, `ResultClassIndex` (properties of result classes scanned from the .cs files of the solution folder), `ClassEditor` (adds a property to a class), `FormatTarget`. |
 | `Parsing/` | The language engines listed above plus `SqlVocabulary` (keywords, functions, types), `SqlHeuristics` (name and content heuristics), `SqlSelectList` (columns a SELECT produces; derived tables/CTEs). **VS-independent: keep it that way.** |
 | `Classifiers/` | `SqlClassifier` (colours), classification type/format definitions. |
@@ -48,7 +52,7 @@ ITextSnapshot
 ## Conventions and rules that matter
 - **Offsets**: anything in `Parsing/` works on virtual text offsets. Only `VirtualSqlText` / `SqlRegion` convert to buffer positions. Never assume virtual offset == buffer offset.
 - **Threading**: classifier, tagger and completion are called from several threads. Never block on I/O or the network in them: schema, class index and db.ini all load in the background and notify listeners (`ISchemaListener`, `IClassIndexListener`, `ConnectionIniReader.Changed`) when ready. Until then lookups return null ("unknown"), and checks must stay quiet when something is unknown.
-- **Never throw into the editor**: editor entry points wrap everything in try/catch and fail soft (no colour, no squiggle). There is no logging yet (TODO B14).
+- **Never throw into the editor**: editor entry points wrap everything in try/catch and fail soft (no colour, no squiggle). `SqlToolsLog` exists (Output pane); most catch blocks do not use it yet (TODO B14).
 - **Adding an option**: property in `SqlToolsOptionPageGrid` -> typed getter or cache in `SqlToolsOptions` (bump/consume `Version`) -> use it. Keep the property names stable (saved settings).
 - **Caches**: regions are cached per snapshot in `SqlDocumentModel`; tokenising is memoised by text in `SqlRegion.Memo`; ScriptDom results by text in `SqlSyntaxChecker`.
 - **Tests**: `tests/SqlTools.Tests.csproj` compiles `SqlTools/Parsing/*.cs` and a fixed list of Detection/Schema files (no Visual Studio assemblies). New logic that can be tested without VS belongs in `Parsing/` (picked up automatically) or must be added to that list. Helpers: `T.Check`, `T.Eq`, `T.Schema()` (sample schema). Register a new test class in `Program.cs`.
@@ -66,6 +70,7 @@ ITextSnapshot
 | Syntax errors | `Parsing/SqlSyntaxChecker.cs` (Microsoft ScriptDom) |
 | Slow typing | `Diagnostics/SqlDiagnosticsTagger.cs`, `Detection/SqlDocumentModel.cs`, TODO section 3 |
 | Connection / schema loading | `Schema/SqlSchemaService.cs`, `Schema/ConnectionIniReader.cs`, `Schema/SchemaLoader.cs` |
+| db.ini problems not visible / creating a db.ini | `Logging/ConnectionProblemReporter.cs`, `Schema/ConnectionIniFile.cs`, `Dialogs/CreateDbIniDialog.cs`, `SqlToolsPackage.cs` |
 
 ## Working with an assistant: what to upload to save effort
 - Always: `PROJECT_MAP.md` and `TODO.md`, and say which TODO ids to work on.

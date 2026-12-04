@@ -10,13 +10,16 @@ When something is finished, change its box and add a line to the "Done" log at t
 - [~] **V2** db.ini: create a file with `tools/New-DbIni.ps1` and check that the schema loads (Tools > Refresh SQL Tools schema). Also check an existing file whose password was encrypted by another tool: the reader assumes DPAPI + UTF-8 or UTF-16 text and no extra entropy.
 - [~] **V3** Options page: "Connection folder (db.ini)" shows a folder-browse button (the `FolderNameEditor` string-based editor attribute is untested).
 - [~] **V4** Changing the folder in the options (or editing db.ini on disk) reloads the schema without restarting VS.
+- [~] **V5** (S2) Break a db.ini (empty catalog, plain-text password, wrong folder): a warning appears in Output > "Sql Tools ++" and a note in the status bar, also right after VS starts, and again only when the problem changes. Fix it: "no problems any more" appears.
+- [~] **V6** (S3) Tools > "Create SQL Tools db.ini...": the dialog opens, Windows and SQL login both write a file that loads (Tools > Refresh SQL Tools schema), an existing file asks before it is replaced, "Use this folder" fills the option. Check that the file written for a SQL login is read back correctly (DPAPI, UTF-8).
+- [~] **V7** (S4) After the first load with the new build the cache file name changes (`schema-<16 hex>.json`); old `schema-*.json` files in `%LocalAppData%\SqlToolsPlusPlus` are orphaned and can be deleted once.
 
 ## 1. Connection and security
 
 - [x] **S1** Connection from a folder: `db.ini` (+ `db.<name>.ini` for extra databases), DPAPI-encrypted password, plain text rejected, read in the background (never blocks the UI thread).
-- [ ] **S2** Show db.ini problems somewhere visible (status bar / output pane), not only in the "Refresh schema" message. Today a bad db.ini silently falls back to the old connection-string option.
-- [ ] **S3** Optional: a "Create db.ini" command inside VS (so colleagues do not need PowerShell).
-- [ ] **S4** Do not keep the plain password in the schema-service cache key (`Request.Key` contains the connection strings; hash it).
+- [~] **S2** Show db.ini problems somewhere visible (status bar / output pane), not only in the "Refresh schema" message. Today a bad db.ini silently falls back to the old connection-string option.
+- [~] **S3** Optional: a "Create db.ini" command inside VS (so colleagues do not need PowerShell).
+- [~] **S4** Do not keep the plain password in the schema-service cache key (`Request.Key` contains the connection strings; hash it).
 - [ ] **S5** Docs for colleagues: read-only login with VIEW DEFINITION instead of `sa`.
 - [ ] **S6** Write the schema cache file atomically (temp file + replace) and consider excluding it from backups.
 
@@ -83,3 +86,6 @@ When something is finished, change its box and add a line to the "Done" log at t
 | Date | Item | Notes |
 |------|------|-------|
 | 2026-12-04 | S1 | db.ini reader, `ConnectionIniParser` + tests, `tools/New-DbIni.ps1`, option "Connection folder (db.ini)", README section. Parser tests and reader logic were run outside VS (see V1 to V4 for what still needs checking). |
+| 2026-12-04 | S2 | `ConnectionIniReader.ProblemChanged` event (fires when the problem text changes), `Logging/SqlToolsLog` (Output pane "Sql Tools ++" + status bar, queued to the UI thread), `Logging/ConnectionProblemReporter` (says what is used instead: other files, the connection string option, or nothing). db.ini is also read at package start so a problem shows up before the first edit. The Refresh command now logs its result too. See V5. |
+| 2026-12-04 | S3 | Command "Create SQL Tools db.ini..." (Tools menu, id 0x0101): `Dialogs/CreateDbIniDialog`, text/validation in `Parsing/ConnectionIniWriter` (tested), DPAPI + atomic write in `Schema/ConnectionIniFile`. Offers to set the folder option and to load the schema. Writes exactly the four positional lines, no comments, so other tools reading the file still work. Tests: writer round-trips through `ConnectionIniParser`. See V6. |
+| 2026-12-04 | S4 | `Parsing/ConnectionKey`: the schema key is the SHA-256 of the connection strings + extra databases; the cache file name uses its first 16 hex characters. Tests added. The connection strings themselves are still needed in memory to connect (`Request.Connections`). See V7. |

@@ -18,6 +18,12 @@
           <ButtonText>Refresh SQL Tools schema</ButtonText>
         </Strings>
       </Button>
+      <Button guid="guidSqlToolsCmdSet" id="CreateDbIniCommandId" priority="0x0200" type="Button">
+        <Parent guid="guidSqlToolsCmdSet" id="SqlToolsMenuGroup"/>
+        <Strings>
+          <ButtonText>Create SQL Tools db.ini...</ButtonText>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
 
@@ -27,6 +33,7 @@
     <GuidSymbol name="guidSqlToolsCmdSet" value="{4b1c9ced-6ce8-4776-b55b-c2067285b486}">
       <IDSymbol name="SqlToolsMenuGroup" value="0x1020"/>
       <IDSymbol name="RefreshSchemaCommandId" value="0x0100"/>
+      <IDSymbol name="CreateDbIniCommandId" value="0x0101"/>
     </GuidSymbol>
   </Symbols>
 </CommandTable>

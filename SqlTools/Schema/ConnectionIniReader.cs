@@ -37,6 +37,12 @@ namespace SqlTools.Schema
         /// <summary>Raised (on a background thread) when the connection strings found in the folder changed.</summary>
         public static event Action Changed;
 
+        /// <summary>
+        /// Raised (on a background thread) when the problem text changed after a read: the new problem (null = no problem
+        /// any more) and how many usable connection strings the folder gave. Used to show db.ini problems to the user.
+        /// </summary>
+        public static event Action<string, int> ProblemChanged;
+
         /// <summary>Why the last read found nothing usable (missing folder, bad file, password that cannot be decrypted), or null.</summary>
         public static string LastError { get { lock (Gate) return _error; } }
 
@@ -152,16 +158,23 @@ namespace SqlTools.Schema
             }
 
             bool changed;
+            bool problemChanged;
             lock (Gate)
             {
                 if (!string.Equals(folder, _folder, StringComparison.OrdinalIgnoreCase)) return;
                 changed = _result == null || !_result.SequenceEqual(found);
+                problemChanged = !string.Equals(_error, error, StringComparison.Ordinal);
                 _result = found;
                 _signature = signature;
                 _error = error;
                 _checkedUtc = DateTime.UtcNow;
             }
 
+            // report first, so the user sees "db.ini is broken" before the schema service reacts to the change
+            if (problemChanged)
+            {
+                try { ProblemChanged?.Invoke(error, found.Length); } catch (Exception) { }
+            }
             if (changed)
             {
                 try { Changed?.Invoke(); } catch (Exception) { }

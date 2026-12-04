@@ -1,4 +1,5 @@
 using SqlTools.Options;
+using SqlTools.Parsing;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -126,6 +127,7 @@ namespace SqlTools.Schema
         {
             public string[] Connections;
             public string[] ExtraDatabases;
+            /// <summary>SHA-256 of the connection strings (they can contain a password) and the extra databases; see <see cref="ConnectionKey"/>.</summary>
             public string Key;
         }
 
@@ -138,7 +140,7 @@ namespace SqlTools.Schema
             {
                 Connections = conns,
                 ExtraDatabases = extra,
-                Key = string.Join("\n", conns) + "\n#" + string.Join("|", extra.Select(e => e.ToLowerInvariant()).OrderBy(e => e, StringComparer.Ordinal))
+                Key = ConnectionKey.Compute(conns, extra)
             };
         }
 
@@ -249,9 +251,7 @@ namespace SqlTools.Schema
 
         private static string CachePath(string key)
         {
-            using var sha = SHA256.Create();
-            var hash = sha.ComputeHash(Encoding.UTF8.GetBytes(key));
-            string name = BitConverter.ToString(hash, 0, 8).Replace("-", "").ToLowerInvariant();
+            string name = ConnectionKey.ShortName(key);      // the key is already a hash: no password in memory or in the file name
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SqlToolsPlusPlus");
             return Path.Combine(dir, "schema-" + name + ".json");
         }
