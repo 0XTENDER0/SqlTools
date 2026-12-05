@@ -9,6 +9,8 @@ Visual Studio extension that understands SQL inside C# strings (literals, verbat
 - Checks on interpolated C# values (`mn.sql_str` / `mn.sql_num` wrappers, type mismatches, double quoting).
 - Comparison of selected columns with the result class (`GetRecordAsync<Foo>(sql)`) and "Copy C# class for this query".
 - Hover info for tables and columns.
+- **Find SQL usages**: which SQL strings in the solution use a table or column (Ctrl+. on a table or column in a SQL string, or **Tools > Find SQL usages...**).
+- **Schema drift report**: compares a baseline schema with the live database and lists the SQL strings that use something that was removed or changed type (**Tools > Compare SQL schema...**).
 
 ## Schema source
 1. The nearest `sqltools.schema.json` above the file (see `tests/SqlTools.Tests/sqltools.schema.sample.json`), otherwise
@@ -39,6 +41,16 @@ Note that a file for Windows authentication has blank user and password lines; S
 Because the machine scope protects the password only from other machines, not from other people on the same machine, **use a login that can only read metadata (VIEW DEFINITION), never `sa`**. See [docs/read-only-login.md](docs/read-only-login.md) for the T-SQL to create it and to check it.
 
 Refresh with **Tools > Refresh SQL Tools schema**. Problems with a db.ini (missing folder, bad line, password that cannot be decrypted) are written to **View > Output > Sql Tools ++** and shown in the status bar; the message also says what is used instead.
+
+## Finding usages and schema drift
+
+Both features read the `.cs` files of the solution folder from disk (the same detection as in the editor), build an index of the tables and columns each SQL string uses, and write the result to the **Sql Tools ++** pane of the Output window. Lines look like `C:\path\File.cs(42,30): SELECT ...` and open the file when double-clicked. The index is kept in memory; the next search only re-reads files that changed.
+
+**Find SQL usages.** Put the caret on a table or column in a SQL string and press Ctrl+. (needs a loaded schema), or use **Tools > Find SQL usages...** and type `dbo.Users`, `Users.Email` or `dbo.Users.Email`. Aliases are resolved (`u.Email` counts for `Users.Email`). A bare column name (`SELECT Email FROM Users u JOIN Orders o ...`) is attached to the tables it could belong to; when the schema shows that only one of them has the column it counts as a normal hit, otherwise the line is marked `?`.
+
+**Compare SQL schema.** Choose a baseline (the `sqltools.schema.json` above the solution, the cached schema from before its last change, or any schema file) and what to compare it with (the live database, read now, or another file). The report lists breaking changes first (removed tables and columns with a rename hint, changed type family such as number to text, removed stored procedures) with every SQL string that uses the removed or changed item, then the other changes (added tables and columns, nullability, primary key, longer or shorter text columns).
+
+Limits, on purpose: only `.cs` files on disk (unsaved edits are not seen), SQL that is assembled from variables is seen only in its literal parts, calls to stored procedures and the text of views and procedures are not searched, and a column used through a derived table or CTE is attributed only where the select list is a plain column.
 
 ## Building
 Requires Visual Studio 2022. Build `SqlTools.csproj` with MSBuild or Visual Studio; the `.vsix` is produced in `bin\<Configuration>\net48\`. Debug with the experimental instance (`/rootsuffix Exp`).

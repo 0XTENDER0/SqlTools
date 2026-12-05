@@ -6,7 +6,7 @@ Keep it current (see TODO H3). Line counts are approximate.
 ## What it is
 A Visual Studio extension (net48, VS 2022 17.12+) that understands SQL inside C# strings: colouring, schema-aware completion,
 squiggles for unknown tables/columns, T-SQL syntax errors, checks on interpolated `{values}`, hover info, quick fixes
-(rename, wrap, "Copy C# class", Format SQL). Origin: a fork of an older SqlTools extension, rewritten (see LICENSE.md).
+(rename, wrap, "Copy C# class", Format SQL), "Find SQL usages" across the solution and a schema drift report. Origin: a fork of an older SqlTools extension, rewritten (see LICENSE.md).
 The target code base is an ERP with verbatim C# SQL strings and its own value wrappers (`mn.sql_str`, `mn.sql_num` ...).
 
 ## Data flow (one keystroke)
@@ -27,7 +27,7 @@ ITextSnapshot
 ## Folders and files
 | Path | Role |
 |---|---|
-| `SqlToolsPackage.cs`, `.vsct` | AsyncPackage: hosts the options page and the "Refresh SQL Tools schema" and "Create SQL Tools db.ini..." commands. Editor features are MEF parts and do not need it. |
+| `SqlToolsPackage.cs`, `.vsct` | AsyncPackage: hosts the options page and the Tools-menu commands (Refresh schema, Create db.ini, Find SQL usages, Compare SQL schema). Editor features are MEF parts and do not need it. |
 | `Options/SqlToolsOptionPageGrid.cs` | The settings (a `DialogPage`, legacy style; see TODO U1). Properties = options. `OnApply` bumps the options version. |
 | `Options/SqlToolsOptions.cs` | Thread-safe typed access to the settings with version-based caches (`GetDetection`, `GetCompletion`, `GetConnectionStrings` ...). Returns defaults until the package has loaded. |
 | `Schema/DbSchema.cs` | Schema model (tables, columns, FKs, procedures, other databases), JSON in/out, `FindTable`, `Fuzzy` ("did you mean"). |
@@ -38,6 +38,11 @@ ITextSnapshot
 | `Parsing/AtomicFile.cs` | Atomic file write (temp + replace), tolerant read, stale temp cleanup. Used by the schema cache and db.ini. |
 | `Parsing/ConnectionKey.cs` | SHA-256 key for "which connections did this schema come from" (no password in the key or the cache file name). |
 | `Logging/` | `SqlToolsLog` (Output pane "Sql Tools ++" + status bar, any thread, never throws, never log passwords), `ConnectionProblemReporter` (db.ini problems). |
+| `Parsing/SqlUsage.cs` | F1 core: `SqlUsageExtractor` (tables/columns a string uses, no schema needed), `SqlStringEntry`, `SqlUsageQuery` (certain vs possible matches), `UsageTarget` (parses "dbo.Users.Email"), `UsageReport` (Output lines `file(line,col): text`). |
+| `Parsing/SchemaDiff.cs` | F2 core: `SchemaDiff.Compute(baseline, current)`, `DriftReport.Format` (breaking changes with the strings that use them). |
+| `Detection/SqlUsageIndex.cs` | Scans the solution's .cs files with the editor's detection, builds `SqlStringEntry` lists, reuses files whose time stamp and size did not change. In memory only. |
+| `Commands/SqlUsageCommands.cs` | Background orchestration of "Find SQL usages" and "Compare SQL schema"; output goes to the Output pane via `SqlToolsLog.Raw`. |
+| `Dialogs/PromptDialog.cs`, `Dialogs/SchemaCompareDialog.cs` | Input box for the usage search; baseline/compare-with chooser for the drift report. |
 | `Dialogs/CreateDbIniDialog.cs` | WinForms dialog of the "Create SQL Tools db.ini..." command (handler in `SqlToolsPackage`). |
 | `Detection/` | Finds SQL in C#: `SqlDocumentModel`, `SqlRegionFinder` (name/API/comment/attribute hints, result type of `GetRecordAsync<Foo>`), `SqlRegion`, `ResultClassIndex` (properties of result classes scanned from the .cs files of the solution folder), `ClassEditor` (adds a property to a class), `FormatTarget`. |
 | `Parsing/` | The language engines listed above plus `SqlVocabulary` (keywords, functions, types), `SqlHeuristics` (name and content heuristics), `SqlSelectList` (columns a SELECT produces; derived tables/CTEs). **VS-independent: keep it that way.** |
@@ -70,6 +75,7 @@ ITextSnapshot
 | Result class warnings, "Copy C# class" | `Parsing/SqlResultMapping.cs`, `Detection/ResultClassIndex.cs`, `Diagnostics/SqlQuickFixes.cs` |
 | Syntax errors | `Parsing/SqlSyntaxChecker.cs` (Microsoft ScriptDom) |
 | Slow typing | `Diagnostics/SqlDiagnosticsTagger.cs`, `Detection/SqlDocumentModel.cs`, TODO section 3 |
+| Find usages / schema drift | `Parsing/SqlUsage.cs`, `Parsing/SchemaDiff.cs`, `Detection/SqlUsageIndex.cs`, `Commands/SqlUsageCommands.cs`, `docs` section in README |
 | Connection / schema loading | `Schema/SqlSchemaService.cs`, `Schema/ConnectionIniReader.cs`, `Schema/SchemaLoader.cs` |
 | Read-only login for the schema | `docs/read-only-login.md` |
 | db.ini problems not visible / creating a db.ini | `Logging/ConnectionProblemReporter.cs`, `Schema/ConnectionIniFile.cs`, `Dialogs/CreateDbIniDialog.cs`, `SqlToolsPackage.cs` |

@@ -230,6 +230,50 @@ namespace SqlTools.Schema
             }
         }
 
+        /// <summary>
+        /// Reads the database now, without touching the live schema or the cache (for the schema drift report).
+        /// Throws with a readable message when there is no connection or it fails.
+        /// </summary>
+        public async Task<DbSchema> LoadLiveNowAsync()
+        {
+            var request = await Task.Run(() => CurrentRequest(true)).ConfigureAwait(false);
+            if (request == null)
+            {
+                string iniProblem = ConnectionIniReader.LastError;
+                throw new InvalidOperationException("No connection is configured (db.ini folder or connection string under Tools > Options > Sql Tools ++ > Database schema)." +
+                                                    (iniProblem != null ? "\n\nProblem with db.ini:\n" + iniProblem : ""));
+            }
+            return await Task.Run(() => SchemaLoader.LoadManyAsync(request.Connections, request.ExtraDatabases)).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// The saved copy of the current connection's schema and the one before the last change (null where there is none):
+        /// [0] = current cache file, [1] = previous version.
+        /// </summary>
+        public async Task<string[]> GetCacheFilesAsync()
+        {
+            var request = await Task.Run(() => CurrentRequest(true)).ConfigureAwait(false);
+            if (request == null) return new string[2];
+            string current = CachePath(request.Key), previous = PreviousPath(request.Key);
+            return new[] { File.Exists(current) ? current : null, File.Exists(previous) ? previous : null };
+        }
+
+        /// <summary>The nearest sqltools.schema.json in the folder or above it, or null.</summary>
+        public static string FindSchemaFile(string folder)
+        {
+            try
+            {
+                int hops = 0;
+                for (var dir = string.IsNullOrEmpty(folder) ? null : new DirectoryInfo(folder); dir != null && hops < 12; dir = dir.Parent, hops++)
+                {
+                    string candidate = Path.Combine(dir.FullName, SchemaFileName);
+                    if (File.Exists(candidate)) return candidate;
+                }
+            }
+            catch (Exception) { }
+            return null;
+        }
+
         public void OnOptionsChanged()
         {
             _lastFailureUtc = DateTime.MinValue;
@@ -257,6 +301,9 @@ namespace SqlTools.Schema
             string name = ConnectionKey.ShortName(key);      // the key is already a hash: no password in memory or in the file name
             return Path.Combine(CacheDirectory(), "schema-" + name + ".json");
         }
+
+        private static string PreviousPath(string key) =>
+            Path.Combine(CacheDirectory(), "schema-" + ConnectionKey.ShortName(key) + ".previous.json");
 
         private static bool _cacheFolderPrepared;
 
@@ -299,8 +346,23 @@ namespace SqlTools.Schema
                 string path = CachePath(key);
                 string dir = Path.GetDirectoryName(path);
                 PrepareCacheFolder(dir);
+                string json = schema.ToJson();
+
+                // keep the version we are about to replace, but only when something changed: that is the baseline of the
+                // schema drift report ("what is different since the last time the database changed")
+                try
+                {
+                    if (File.Exists(path))
+                    {
+                        string old = AtomicFile.ReadAllText(path);
+                        if (!string.Equals(old, json, StringComparison.Ordinal))
+                            AtomicFile.WriteAllText(PreviousPath(key), old, new UTF8Encoding(false));
+                    }
+                }
+                catch (Exception) { }
+
                 // temp file + replace: a crash or a second VS instance never leaves a half-written cache
-                AtomicFile.WriteAllText(path, schema.ToJson(), new UTF8Encoding(false));
+                AtomicFile.WriteAllText(path, json, new UTF8Encoding(false));
                 AtomicFile.DeleteStaleTemps(dir, TimeSpan.FromDays(1));
             }
             catch (Exception) { /* a cache that can't be written is not worth an error */ }

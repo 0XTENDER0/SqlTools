@@ -2,6 +2,8 @@ using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 using Microsoft.VisualStudio.Threading;
+using SqlTools.Commands;
+using SqlTools.Detection;
 using SqlTools.Dialogs;
 using SqlTools.Logging;
 using SqlTools.Options;
@@ -38,6 +40,8 @@ namespace SqlTools
         public static readonly Guid CommandSetGuid = new("4b1c9ced-6ce8-4776-b55b-c2067285b486");
         public const int RefreshSchemaCommandId = 0x0100;
         public const int CreateDbIniCommandId = 0x0101;
+        public const int FindUsagesCommandId = 0x0102;
+        public const int CompareSchemaCommandId = 0x0103;
 
         public SqlToolsPackage()
         {
@@ -62,6 +66,8 @@ namespace SqlTools
                 var id = new CommandID(CommandSetGuid, RefreshSchemaCommandId);
                 commands.AddCommand(new MenuCommand(OnRefreshSchema, id));
                 commands.AddCommand(new MenuCommand(OnCreateDbIni, new CommandID(CommandSetGuid, CreateDbIniCommandId)));
+                commands.AddCommand(new MenuCommand(OnFindUsages, new CommandID(CommandSetGuid, FindUsagesCommandId)));
+                commands.AddCommand(new MenuCommand(OnCompareSchema, new CommandID(CommandSetGuid, CompareSchemaCommandId)));
             }
 
             // Read db.ini now (in the background) so a problem shows up at startup, not at the first edit.
@@ -87,6 +93,99 @@ namespace SqlTools
                 await JoinableTaskFactory.SwitchToMainThreadAsync();
                 VsShellUtilities.ShowMessageBox(this, message, "SQL Tools",
                     OLEMSGICON.OLEMSGICON_INFO, OLEMSGBUTTON.OLEMSGBUTTON_OK, OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
+            });
+        }
+
+        // ------------------------------------------------------------------------- Find usages / schema drift
+
+        private static string _lastFindText = "";
+
+        /// <summary>The folder the searches cover: the solution folder (the one with the .sln), or null without a solution.</summary>
+        private string SolutionFolder()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (GetService(typeof(SVsSolution)) is IVsSolution solution &&
+                solution.GetSolutionInfo(out string dir, out _, out _) == VSConstants.S_OK && !string.IsNullOrEmpty(dir))
+                return ResultClassIndex.FindRoot(dir);
+            return null;
+        }
+
+        private bool ShowModal(Form form)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var shell = GetService(typeof(SVsUIShell)) as IVsUIShell;
+            IntPtr owner = IntPtr.Zero;
+            shell?.GetDialogOwnerHwnd(out owner);
+            shell?.EnableModeless(0);
+            try { return form.ShowDialog(new WindowHandle(owner)) == DialogResult.OK; }
+            finally { shell?.EnableModeless(1); }
+        }
+
+        private void OnFindUsages(object sender, EventArgs e)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            try
+            {
+                string root = SolutionFolder();
+                if (root == null)
+                {
+                    ShowMessage("Open a solution first: the search covers the .cs files in the solution folder.", OLEMSGICON.OLEMSGICON_INFO);
+                    return;
+                }
+
+                string text;
+                using (var dialog = new PromptDialog("Find SQL usages", "Table or column to look for, for example  dbo.Users  or  Users.Email:", _lastFindText))
+                {
+                    if (!ShowModal(dialog)) return;
+                    text = dialog.Value;
+                }
+                _lastFindText = text;
+
+                var schema = SqlSchemaService.Instance.GetSchema(root);
+                if (!UsageTarget.TryParse(text, schema, out var table, out var column, out string error))
+                {
+                    ShowMessage(error, OLEMSGICON.OLEMSGICON_INFO);
+                    return;
+                }
+                SqlUsageCommands.StartFind(root, root, table, column);
+            }
+            catch (Exception ex)
+            {
+                SqlToolsLog.Error("Find SQL usages failed: " + ex.Message);
+                ShowMessage("Could not start the search:\n\n" + ex.Message, OLEMSGICON.OLEMSGICON_WARNING);
+            }
+        }
+
+        private void OnCompareSchema(object sender, EventArgs e)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            string root = SolutionFolder();
+            if (root == null)
+            {
+                ShowMessage("Open a solution first: the report looks for the changed tables and columns in the .cs files of the solution folder.", OLEMSGICON.OLEMSGICON_INFO);
+                return;
+            }
+
+            JoinableTaskFactory.RunAsync(async () =>
+            {
+                try
+                {
+                    string[] cache = await SqlSchemaService.Instance.GetCacheFilesAsync();     // reads db.ini: off the UI thread
+                    await JoinableTaskFactory.SwitchToMainThreadAsync();
+
+                    string baseline, current;
+                    using (var dialog = new SchemaCompareDialog(SqlSchemaService.FindSchemaFile(root), cache[1], root))
+                    {
+                        if (!ShowModal(dialog)) return;
+                        baseline = dialog.BaselinePath;
+                        current = dialog.CurrentPath;
+                    }
+                    SqlUsageCommands.StartCompare(root, baseline, current);
+                }
+                catch (Exception ex)
+                {
+                    SqlToolsLog.Error("Schema comparison failed: " + ex.Message);
+                }
             });
         }
 

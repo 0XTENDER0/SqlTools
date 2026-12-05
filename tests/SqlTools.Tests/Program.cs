@@ -27,6 +27,7 @@ namespace SqlTools.Tests
             FeatureTests.Run();
             ConnectionIniTests.Run();
             AtomicFileTests.Run();
+            UsageTests.Run();
             Console.WriteLine($"\n{T.Passed} passed, {T.Failed} failed");
             return T.Failed == 0 ? 0 : 1;
         }

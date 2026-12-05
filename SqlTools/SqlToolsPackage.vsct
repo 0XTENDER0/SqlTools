@@ -24,6 +24,18 @@
           <ButtonText>Create SQL Tools db.ini...</ButtonText>
         </Strings>
       </Button>
+      <Button guid="guidSqlToolsCmdSet" id="FindUsagesCommandId" priority="0x0300" type="Button">
+        <Parent guid="guidSqlToolsCmdSet" id="SqlToolsMenuGroup"/>
+        <Strings>
+          <ButtonText>Find SQL usages...</ButtonText>
+        </Strings>
+      </Button>
+      <Button guid="guidSqlToolsCmdSet" id="CompareSchemaCommandId" priority="0x0400" type="Button">
+        <Parent guid="guidSqlToolsCmdSet" id="SqlToolsMenuGroup"/>
+        <Strings>
+          <ButtonText>Compare SQL schema...</ButtonText>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
 
@@ -34,6 +46,8 @@
       <IDSymbol name="SqlToolsMenuGroup" value="0x1020"/>
       <IDSymbol name="RefreshSchemaCommandId" value="0x0100"/>
       <IDSymbol name="CreateDbIniCommandId" value="0x0101"/>
+      <IDSymbol name="FindUsagesCommandId" value="0x0102"/>
+      <IDSymbol name="CompareSchemaCommandId" value="0x0103"/>
     </GuidSymbol>
   </Symbols>
 </CommandTable>

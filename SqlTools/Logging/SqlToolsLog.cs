@@ -25,6 +25,17 @@ namespace SqlTools.Logging
         public static void Warn(string message) => Write("warning", message, true);
         public static void Error(string message) => Write("error", message, true);
 
+        /// <summary>
+        /// Writes text as it is (no time stamp, no level), so lines like "C:\path\File.cs(12,5): text" stay double-clickable
+        /// in the Output window. Brings the pane to the front.
+        /// </summary>
+        public static void Raw(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            if (!text.EndsWith("\n", StringComparison.Ordinal)) text += Environment.NewLine;
+            Enqueue(new Entry { Text = text, Activate = true });
+        }
+
         /// <summary>Shows a short text in the status bar (Visual Studio may replace it soon after; the Output pane keeps the details).</summary>
         public static void Status(string text)
         {

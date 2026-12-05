@@ -16,6 +16,7 @@
     <Compile Include="..\..\SqlTools\Detection\SqlRegion.cs" />
     <Compile Include="..\..\SqlTools\Detection\SqlRegionFinder.cs" />
     <Compile Include="..\..\SqlTools\Detection\ResultClassIndex.cs" />
+    <Compile Include="..\..\SqlTools\Detection\SqlUsageIndex.cs" />
     <Compile Include="..\..\SqlTools\Detection\FormatTarget.cs" />
     <Compile Include="..\..\SqlTools\Detection\ClassEditor.cs" />
     <Content Include="sqltools.schema.sample.json">

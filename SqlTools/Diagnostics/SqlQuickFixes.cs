@@ -6,6 +6,7 @@ using Microsoft.VisualStudio.Shell.Interop;
 using Microsoft.VisualStudio.Text;
 using Microsoft.VisualStudio.Text.Editor;
 using Microsoft.VisualStudio.Utilities;
+using SqlTools.Commands;
 using SqlTools.Detection;
 using SqlTools.Options;
 using SqlTools.Parsing;
@@ -122,6 +123,9 @@ internal sealed class SqlQuickFixSource : ISuggestedActionsSource
 
                 var format = FormatAction(snapshot, start);
                 if (format != null) actions.Add(format);
+
+                var usages = FindUsagesAction(snapshot, start);
+                if (usages != null) actions.Add(usages);
             }
         }
         catch (Exception) { actions.Clear(); }
@@ -139,6 +143,23 @@ internal sealed class SqlQuickFixSource : ISuggestedActionsSource
         if (region == null || !region.IsSql || region.Format == null) return null;
         if (region.Text.Holes.Any(h => h.Count != 1 || h.SourceStart < 0)) return null;
         return new FormatSqlAction(_buffer, snapshot.CreateTrackingPoint(position, PointTrackingMode.Positive), _services);
+    }
+    private ISuggestedAction FindUsagesAction(ITextSnapshot snapshot, int position)
+    {
+        var region = SqlDocumentModel.For(_buffer).FindRegionAt(snapshot, position, out int offset);
+        if (region == null || !region.IsSql) return null;
+
+        string directory = DocumentPaths.GetDirectory(_documents, _buffer);
+        var schema = SqlSchemaService.Instance.GetSchema(directory);
+        if (schema == null) return null;
+
+        var model = SqlModelBuilder.Build(region.Text.Text, region.Tokens, region.Text.RawQuotes, region.Text.Holes, SqlToolsOptions.GetDatabaseAliases());
+        var symbol = SqlDiagnosticsEngine.Resolve(model, schema, offset);
+        if (symbol?.Table == null || symbol.Table.Synthetic) return null;
+
+        string root = ResultClassIndex.FindRoot(directory);
+        if (root == null) return null;
+        return new FindUsagesAction(root, directory, TableName.From(symbol.Table), symbol.Column?.Name);
     }
     private ISuggestedAction CopyClassAction(ITextSnapshot snapshot, int position)
     {
@@ -237,6 +258,35 @@ internal sealed class CopyClassAction : ISuggestedAction
     }
 
     public void Dispose() { }
+}
+/// <summary>Lists every SQL string of the solution that uses the table or column under the caret (Output window).</summary>
+internal sealed class FindUsagesAction : ISuggestedAction
+{
+    private readonly string _root;
+    private readonly string _directory;
+    private readonly TableName _table;
+    private readonly string _column;
+
+    public FindUsagesAction(string root, string directory, TableName table, string column)
+    {
+        _root = root; _directory = directory; _table = table; _column = column;
+        DisplayText = string.IsNullOrEmpty(column)
+            ? "Find SQL usages of table '" + table.Display + "' in the solution"
+            : "Find SQL usages of column '" + table.Display + "." + column + "' in the solution";
+    }
+
+    public string DisplayText { get; }
+    public ImageMoniker IconMoniker => default;
+    public string IconAutomationText => null;
+    public string InputGestureText => null;
+    public bool HasActionSets => false;
+    public bool HasPreview => false;
+    public Task<IEnumerable<SuggestedActionSet>> GetActionSetsAsync(CancellationToken ct) => Task.FromResult<IEnumerable<SuggestedActionSet>>(null);
+    public Task<object> GetPreviewAsync(CancellationToken ct) => Task.FromResult<object>(null);
+    public bool TryGetTelemetryId(out Guid id) { id = Guid.Empty; return false; }
+    public void Dispose() { }
+
+    public void Invoke(CancellationToken cancellationToken) => SqlUsageCommands.StartFind(_root, _directory, _table, _column);
 }
 /// <summary>Re-writes the SQL of the string under the caret (uppercase keywords, one clause per line).</summary>
 internal sealed class FormatSqlAction : ISuggestedAction

@@ -100,13 +100,13 @@ namespace SqlTools.Parsing
         private static readonly HashSet<string> TriggerTables = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "inserted", "deleted" };
 
         // Only plain data statements are judged for unqualified column names; DDL, cursors, MERGE, control flow are not.
-        private static readonly HashSet<string> JudgedStatements = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        internal static readonly HashSet<string> JudgedStatements = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "select", "with", "update", "delete", "insert"
         };
 
         // Words that are neither columns nor in the keyword lists: date parts, hints, window frames, FOR XML/JSON options...
-        private static readonly HashSet<string> SafeWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        internal static readonly HashSet<string> SafeWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "yy", "yyyy", "qq", "q", "mm", "m", "dy", "y", "dd", "d", "wk", "ww", "hh", "mi", "n", "ss", "s", "ms", "mcs", "ns",
             "year", "quarter", "month", "dayofyear", "day", "week", "weekday", "hour", "minute", "second", "millisecond", "microsecond", "nanosecond",

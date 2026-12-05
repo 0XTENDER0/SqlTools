@@ -33,7 +33,7 @@ namespace SqlTools.Detection
         public static ResultClassIndex Instance { get; } = new ResultClassIndex();
 
         private static readonly string[] SkippedFolders = { "bin", "obj", ".git", ".vs", "node_modules", "packages", ".vscode", "TestResults" };
-        private const int MaxFiles = 30000;
+        internal const int MaxFiles = 30000;
         private const long MaxFileBytes = 2 * 1024 * 1024;
         private static readonly TimeSpan RescanAfterMiss = TimeSpan.FromSeconds(30);
         private static readonly TimeSpan RescanAfter = TimeSpan.FromMinutes(10);
@@ -265,7 +265,7 @@ namespace SqlTools.Detection
             if (changed) Notify();
         }
 
-        private static IEnumerable<string> EnumerateSources(string root)
+        internal static IEnumerable<string> EnumerateSources(string root)
         {
             var pending = new Stack<string>();
             pending.Push(root);
