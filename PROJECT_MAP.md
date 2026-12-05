@@ -4,7 +4,7 @@ A short guide to the code so a contributor (or an assistant in a new session) do
 Keep it current (see TODO H3). Line counts are approximate.
 
 ## What it is
-A Visual Studio extension (net48, VS 2022 17.12+) that understands SQL inside C# strings: colouring, schema-aware completion,
+A Visual Studio extension (net48, Visual Studio 2026 18.12+ only, SDK 18.12) that understands SQL inside C# strings: colouring, schema-aware completion,
 squiggles for unknown tables/columns, T-SQL syntax errors, checks on interpolated `{values}`, hover info, quick fixes
 (rename, wrap, "Copy C# class", Format SQL), "Find SQL usages" across the solution and a schema drift report. Origin: a fork of an older SqlTools extension, rewritten (see LICENSE.md).
 The target code base is an ERP with verbatim C# SQL strings and its own value wrappers (`mn.sql_str`, `mn.sql_num` ...).
@@ -27,8 +27,12 @@ ITextSnapshot
 ## Folders and files
 | Path | Role |
 |---|---|
-| `SqlToolsPackage.cs`, `.vsct` | AsyncPackage: hosts the options page and the Tools-menu commands (Refresh schema, Create db.ini, Find SQL usages, Compare SQL schema). Editor features are MEF parts and do not need it. |
-| `Options/SqlToolsOptionPageGrid.cs` | The settings (a `DialogPage`, legacy style; see TODO U1). Properties = options. `OnApply` bumps the options version. |
+| `SqlToolsPackage.cs`, `.vsct` | AsyncPackage: hosts the options (settings manifest + legacy page) and the Tools-menu commands (Refresh schema, Create db.ini, Find SQL usages, Compare SQL schema). Editor features are MEF parts and do not need it. |
+| `Options/SqlToolsOptionPageGrid.cs` | The options: one property per option, with `[Category]` (= group of the page), `[DisplayName]`, `[Description]`, default and, where the code ignores an option, `[UnifiedSetting(EnabledWhen=...)]`. **This class is the single source** of the Visual Studio 2026 page: the registration file is generated from it. It is also still the old `DialogPage` (kept until TODO U3). |
+| `UnifiedSettings/sqlToolsPlusPlus.registration.json` | The settings page of Visual Studio 2026 (Unified Settings): **generated, do not edit**. Regenerate: `cd tests/SqlTools.Tests && dotnet run -- --write-manifest`. Registered with `[ProvideSettingsManifest]` on the package and shipped via `IncludeInVSIX` in the csproj. Setting ids are in the roaming profile: never rename. |
+| `Options/UnifiedSettingsBridge.cs` | Settings store (master) <-> the options object: reads values, listens for changes, pushes legacy-page changes, first-start migration. Only string values are used (like Roslyn's persister). |
+| `Options/UnifiedSettingIds.cs`, `Options/UnifiedSettingValues.cs`, `Options/UnifiedSettingAttribute.cs` | VS-free rules: setting ids and groups, value <-> text conversion, `enableWhen` marker. Tested. |
+| `Parsing/ConnectionList.cs` | Splits "Additional connection strings" (line breaks or `\|\|`; the page has a single-line box). |
 | `Options/SqlToolsOptions.cs` | Thread-safe typed access to the settings with version-based caches (`GetDetection`, `GetCompletion`, `GetConnectionStrings` ...). Returns defaults until the package has loaded. |
 | `Schema/DbSchema.cs` | Schema model (tables, columns, FKs, procedures, other databases), JSON in/out, `FindTable`, `Fuzzy` ("did you mean"). |
 | `Schema/SqlSchemaService.cs` | Which schema applies: nearest `sqltools.schema.json`, else live DB (disk cache in `%LocalAppData%\SqlToolsPlusPlus`, written atomically). Background loads, listeners for changes. |
@@ -59,7 +63,7 @@ ITextSnapshot
 - **Offsets**: anything in `Parsing/` works on virtual text offsets. Only `VirtualSqlText` / `SqlRegion` convert to buffer positions. Never assume virtual offset == buffer offset.
 - **Threading**: classifier, tagger and completion are called from several threads. Never block on I/O or the network in them: schema, class index and db.ini all load in the background and notify listeners (`ISchemaListener`, `IClassIndexListener`, `ConnectionIniReader.Changed`) when ready. Until then lookups return null ("unknown"), and checks must stay quiet when something is unknown.
 - **Never throw into the editor**: editor entry points wrap everything in try/catch and fail soft (no colour, no squiggle). `SqlToolsLog` exists (Output pane); most catch blocks do not use it yet (TODO B14).
-- **Adding an option**: property in `SqlToolsOptionPageGrid` -> typed getter or cache in `SqlToolsOptions` (bump/consume `Version`) -> use it. Keep the property names stable (saved settings).
+- **Adding an option**: property in `SqlToolsOptionPageGrid` with `[Category]` (one of the five groups), `[DisplayName]`, `[Description]` and an initialiser -> typed getter or cache in `SqlToolsOptions` (bump/consume `Version`) -> use it -> run `dotnet run -- --write-manifest` in `tests/SqlTools.Tests` to regenerate the settings page file (the tests fail until you do). Keep the property names stable (saved settings, and the setting id comes from the name).
 - **Caches**: regions are cached per snapshot in `SqlDocumentModel`; tokenising is memoised by text in `SqlRegion.Memo`; ScriptDom results by text in `SqlSyntaxChecker`.
 - **Tests**: `tests/SqlTools.Tests.csproj` compiles `SqlTools/Parsing/*.cs` and a fixed list of Detection/Schema files (no Visual Studio assemblies). New logic that can be tested without VS belongs in `Parsing/` (picked up automatically) or must be added to that list. Helpers: `T.Check`, `T.Eq`, `T.Schema()` (sample schema). Register a new test class in `Program.cs`.
 - **Files**: LF line endings, UTF-8. Patches are plain unified diffs (`git apply`), no author or commit metadata.

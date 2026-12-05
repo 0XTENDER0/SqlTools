@@ -1,7 +1,9 @@
 using Microsoft.VisualStudio;
+using Microsoft.VisualStudio.Settings;      // may hold SVsUnifiedSettingsManager (the service type of Unified Settings)
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 using Microsoft.VisualStudio.Threading;
+using Microsoft.VisualStudio.Utilities.UnifiedSettings;
 using SqlTools.Commands;
 using SqlTools.Detection;
 using SqlTools.Dialogs;
@@ -21,12 +23,13 @@ using Task = System.Threading.Tasks.Task;
 namespace SqlTools
 {
     /// <summary>
-    /// Hosts the options page and the "Refresh SQL Tools schema" command. The editor features themselves
+    /// Hosts the options (Visual Studio 2026 settings page, plus the old options page until U3) and the Tools-menu commands. The editor features themselves
     /// (classifier, completion, squiggles, hover) are MEF components and don't depend on this class.
     /// </summary>
     [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
     [Guid(PackageGuidString)]
     [ProvideMenuResource("Menus.ctmenu", 1)]
+    [ProvideSettingsManifest(PackageRelativeManifestFile = @"UnifiedSettings\sqlToolsPlusPlus.registration.json")]
     [ProvideOptionPage(typeof(SqlToolsOptionPageGrid), "Sql Tools ++", "General", 0, 0, true)]
     [ProvideAutoLoad(VSConstants.UICONTEXT.NoSolution_string, PackageAutoLoadFlags.BackgroundLoad)]
     [ProvideAutoLoad(VSConstants.UICONTEXT.SolutionExists_string, PackageAutoLoadFlags.BackgroundLoad)]
@@ -56,7 +59,20 @@ namespace SqlTools
             await this.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
 
             // Make the saved options available to the editor components (they run without a package reference).
-            SqlToolsOptions.Attach((SqlToolsOptionPageGrid)GetDialogPage(typeof(SqlToolsOptionPageGrid)));
+            // The Visual Studio 2026 settings page (Unified Settings) is the master; the old page object is what the code reads,
+            // so it is brought in line with it first (and the first start after an update copies the old values over).
+            var page = (SqlToolsOptionPageGrid)GetDialogPage(typeof(SqlToolsOptionPageGrid));
+            UnifiedSettingsBridge bridge = null;
+            try
+            {
+                var manager = await GetServiceAsync(typeof(SVsUnifiedSettingsManager)) as Microsoft.VisualStudio.Utilities.UnifiedSettings.ISettingsManager;   // full name: Settings also has an ISettingsManager
+                bridge = UnifiedSettingsBridge.TryCreate(manager, page);
+            }
+            catch (Exception ex)
+            {
+                SqlToolsLog.Warn("The Visual Studio settings page is not available: " + ex.Message);
+            }
+            SqlToolsOptions.Attach(page, bridge);
 
             // db.ini problems go to the Output pane and the status bar; start listening before the first read
             ConnectionProblemReporter.Start();
@@ -266,6 +282,7 @@ namespace SqlTools
                     if (use != DialogResult.Yes) return;
                     page.ConnectionIniFolder = folder;
                     page.SaveSettingsToStorage();
+                    SqlToolsOptions.PushToUnifiedSettings(page, nameof(SqlToolsOptionPageGrid.ConnectionIniFolder));
                     page.ApplyChanges();
                     prefix = "";
                 }

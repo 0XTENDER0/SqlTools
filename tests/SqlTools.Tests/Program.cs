@@ -10,8 +10,10 @@ namespace SqlTools.Tests
 {
     internal static class Program
     {
-        private static int Main()
+        private static int Main(string[] args)
         {
+            if (args.Contains("--write-manifest")) { UnifiedSettingsTests.WriteManifest(); return 0; }
+
             LexerTests();
             NormalizerTests();
             NameTests();
@@ -28,6 +30,7 @@ namespace SqlTools.Tests
             ConnectionIniTests.Run();
             AtomicFileTests.Run();
             UsageTests.Run();
+            UnifiedSettingsTests.Run();
             Console.WriteLine($"\n{T.Passed} passed, {T.Failed} failed");
             return T.Failed == 0 ? 0 : 1;
         }

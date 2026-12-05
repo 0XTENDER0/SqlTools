@@ -15,11 +15,11 @@ Visual Studio extension that understands SQL inside C# strings (literals, verbat
 ## Schema source
 1. The nearest `sqltools.schema.json` above the file (see `tests/SqlTools.Tests/sqltools.schema.sample.json`), otherwise
 2. the database named in a `db.ini` in the **Connection folder** (see below), otherwise
-3. the SQL Server connection string in **Tools > Options > Sql Tools ++ > General > Database schema**, cached under `%LocalAppData%\SqlToolsPlusPlus`.
+3. the SQL Server connection string in **Tools > Options > Sql Tools ++ > Database schema** (the Visual Studio 2026 settings page), cached under `%LocalAppData%\SqlToolsPlusPlus`.
 The cache file is written atomically (temp file, then replace), and the folder is marked "not content indexed". It holds table and column names only, no password and no data.
 
 ### db.ini (connection with an encrypted password)
-Set **Connection folder (db.ini)** under *Tools > Options > Sql Tools ++ > General > Database schema*. The folder holds a `db.ini` with one value per line:
+Set **Connection folder (db.ini)** under *Tools > Options > Sql Tools ++ > Database schema*. The folder holds a `db.ini` with one value per line:
 
 ```
 SERVER\INSTANCE
@@ -53,7 +53,7 @@ Both features read the `.cs` files of the solution folder from disk (the same de
 Limits, on purpose: only `.cs` files on disk (unsaved edits are not seen), SQL that is assembled from variables is seen only in its literal parts, calls to stored procedures and the text of views and procedures are not searched, and a column used through a derived table or CTE is attributed only where the select list is a plain column.
 
 ## Building
-Requires Visual Studio 2022. Build `SqlTools.csproj` with MSBuild or Visual Studio; the `.vsix` is produced in `bin\<Configuration>\net48\`. Debug with the experimental instance (`/rootsuffix Exp`).
+Requires Visual Studio 2026 (18.12 or later); Visual Studio 2022 is no longer supported (use version 3.x of the extension there). The options are in the new settings page, in five groups: Detection, IntelliSense, Database schema, Syntax and Interpolated values. Existing settings are copied over the first time version 4 starts. Build `SqlTools.csproj` with MSBuild or Visual Studio; the `.vsix` is produced in `bin\<Configuration>\net48\`. Debug with the experimental instance (`/rootsuffix Exp`).
 
 Run the tests: `cd tests/SqlTools.Tests && dotnet run`
 

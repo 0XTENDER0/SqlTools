@@ -1,0 +1,264 @@
+{
+  // GENERATED from SqlTools/Options/SqlToolsOptionPageGrid.cs. Do not edit by hand; run in tests/SqlTools.Tests:
+  //     dotnet run -- --write-manifest
+  // Setting ids are stored in the roaming profile: never rename one after a release.
+  "properties": {
+    "sqlToolsPlusPlus.detection.enableColoring": {
+      "title": "Colorize SQL in strings",
+      "description": "Turns SQL syntax colouring on or off.",
+      "type": "boolean",
+      "default": true,
+      "order": 0
+    },
+    "sqlToolsPlusPlus.detection.detectionSensitivity": {
+      "title": "Detection sensitivity",
+      "description": "Smart (default): strings are treated as SQL when they have a hint (a 'sql' variable name, SqlCommand, FromSqlRaw, '// language=sql', [StringSyntax(\"sql\")]) or are clearly a complete SQL statement. Strict: hints only. Loose: also any string with two or more SQL clause words.",
+      "type": "string",
+      "enum": [ "strict", "smart", "loose" ],
+      "enumItemLabels": [ "Strict: only strings with a hint", "Smart: hints and clearly complete statements (default)", "Loose: also any string with two or more SQL clause words" ],
+      "default": "smart",
+      "order": 10
+    },
+    "sqlToolsPlusPlus.detection.strongNameHints": {
+      "title": "Names that always mean SQL",
+      "description": "Variable, property, parameter or method names containing any of these words (separated by ; or ,) are treated as SQL. Names such as sqlConnectionString or sqlServerName are excluded automatically.",
+      "type": "string",
+      "default": "sql;commandtext;cmdtext;tsql",
+      "order": 20
+    },
+    "sqlToolsPlusPlus.detection.weakNameHints": {
+      "title": "Names that might mean SQL",
+      "description": "Names containing these words are only treated as SQL when the text already looks like SQL (e.g. 'query' or 'command'). This avoids popping up SQL suggestions for search queries and other ordinary text.",
+      "type": "string",
+      "default": "query;statement;stmt;command;cmd;select;insert;update;delete",
+      "order": 30
+    },
+    "sqlToolsPlusPlus.intellisense.enableAutoCompleteSuggestions": {
+      "title": "Enable auto-complete suggestions",
+      "description": "Provides SQL suggestions inside strings that are detected as SQL. Ctrl+Space inside any string forces them.",
+      "type": "boolean",
+      "default": true,
+      "order": 0
+    },
+    "sqlToolsPlusPlus.intellisense.keywordCasing": {
+      "title": "Keyword casing",
+      "description": "How keywords are inserted: UPPER, lower, or in the case you started typing.",
+      "type": "string",
+      "enum": [ "upper", "lower", "matchTyped" ],
+      "enumItemLabels": [ "UPPER CASE", "lower case", "Same case as typed" ],
+      "default": "upper",
+      "order": 10,
+      "enableWhen": "${config:sqlToolsPlusPlus.intellisense.enableAutoCompleteSuggestions}=='true'"
+    },
+    "sqlToolsPlusPlus.intellisense.qualifyColumns": {
+      "title": "Qualify columns with the table alias",
+      "description": "When a column is suggested from a query with several tables, insert 'alias.Column'.",
+      "type": "string",
+      "enum": [ "never", "whenAmbiguous", "whenMultipleSources" ],
+      "enumItemLabels": [ "Never", "Only when the column name is ambiguous (default)", "Whenever the query has more than one table" ],
+      "default": "whenAmbiguous",
+      "order": 20,
+      "enableWhen": "${config:sqlToolsPlusPlus.intellisense.enableAutoCompleteSuggestions}=='true'"
+    },
+    "sqlToolsPlusPlus.intellisense.includeDefaultSchema": {
+      "title": "Include the default schema in table names",
+      "description": "Insert 'dbo.Users' instead of 'Users' (tables in other schemas are always schema-qualified).",
+      "type": "boolean",
+      "default": false,
+      "order": 30,
+      "enableWhen": "${config:sqlToolsPlusPlus.intellisense.enableAutoCompleteSuggestions}=='true'"
+    },
+    "sqlToolsPlusPlus.intellisense.suggestStatementStarters": {
+      "title": "Suggest statement starters",
+      "description": "Offer SELECT / INSERT / UPDATE snippets at the start of an empty SQL string.",
+      "type": "boolean",
+      "default": true,
+      "order": 40,
+      "enableWhen": "${config:sqlToolsPlusPlus.intellisense.enableAutoCompleteSuggestions}=='true'"
+    },
+    "sqlToolsPlusPlus.intellisense.suggestTableAliases": {
+      "title": "Suggest table aliases",
+      "description": "After FROM / JOIN also offer 'table alias' (for example 'angebot_verpackung_sprache avs'), with an alias built from the initials of the name and unique within the query.",
+      "type": "boolean",
+      "default": true,
+      "order": 50,
+      "enableWhen": "${config:sqlToolsPlusPlus.intellisense.enableAutoCompleteSuggestions}=='true'"
+    },
+    "sqlToolsPlusPlus.schema.connectionIniFolder": {
+      "title": "Connection folder (db.ini)",
+      "description": "Folder that contains a db.ini file (one value per line: server, initial catalog, user, encrypted password) and optionally db.<name>.ini files for additional databases. The password is encrypted with Windows DPAPI; create the file with Tools > Create SQL Tools db.ini.... When set, it replaces 'Connection string'. Leave empty to use 'Connection string'.",
+      "type": "string",
+      "default": "",
+      "order": 0
+    },
+    "sqlToolsPlusPlus.schema.connectionString": {
+      "title": "Connection string (SQL Server)",
+      "description": "Used to read table and column names for suggestions. Only metadata is read, nothing is changed. Prefer a db.ini in 'Connection folder' (encrypted password) or Integrated Security: this value is stored unencrypted in your Visual Studio settings. A sqltools.schema.json file next to your code overrides this.",
+      "type": "string",
+      "default": "",
+      "order": 10
+    },
+    "sqlToolsPlusPlus.schema.additionalConnectionStrings": {
+      "title": "Additional connection strings",
+      "description": "More SQL Server connection strings, one per line (lines starting with # are ignored). Each database is identified by its Initial Catalog, so Archive.dbo.Orders or a configured database constant picks the right one automatically. The first connection string overall is the main database; 'Additional databases' are read over that one. In the Visual Studio 2026 settings page this is a single line: separate the entries with ||",
+      "type": "string",
+      "default": "",
+      "order": 20
+    },
+    "sqlToolsPlusPlus.schema.additionalDatabases": {
+      "title": "Additional databases",
+      "description": "Other databases on the same server that your queries reference by name (Archive.dbo.Orders), separated by ; or ,. Their tables are read with the same connection. In a sqltools.schema.json use a \"databases\" list instead.",
+      "type": "string",
+      "default": "",
+      "order": 30
+    },
+    "sqlToolsPlusPlus.schema.databaseConstants": {
+      "title": "Database constants",
+      "description": "C# expressions that stand for a specific database, as expression=Database pairs separated by ;  For example 'Globals.archiveDb=Archive'. In {Globals.archiveDb}.dbo.Orders the tables of that database are used. Any other {expression} before a schema name is taken to be the main database.",
+      "type": "string",
+      "default": "",
+      "order": 40
+    },
+    "sqlToolsPlusPlus.schema.autoRefreshHours": {
+      "title": "Auto-refresh (hours)",
+      "description": "How old the cached schema may get before it is re-read in the background, in whole hours. 0 = only when you run Tools > Refresh SQL Tools schema.",
+      "type": "string",
+      "default": "24",
+      "order": 50
+    },
+    "sqlToolsPlusPlus.schema.enableDiagnostics": {
+      "title": "Underline unknown tables and columns",
+      "description": "Shows a warning squiggle (with a 'did you mean' hint and a quick fix) for table names and alias.column references that don't exist in the schema.",
+      "type": "boolean",
+      "default": true,
+      "order": 60
+    },
+    "sqlToolsPlusPlus.schema.checkUnqualifiedColumns": {
+      "title": "Underline unknown bare column names",
+      "description": "Also checks column names written without an alias (SELECT fk_bank_lfd_nr FROM ...). Only done when every table in the query is known; select-list aliases, CTEs, derived tables, hints and DDL are taken into account. Turn this off if you see false positives.",
+      "type": "boolean",
+      "default": true,
+      "order": 70,
+      "enableWhen": "${config:sqlToolsPlusPlus.schema.enableDiagnostics}=='true'"
+    },
+    "sqlToolsPlusPlus.schema.checkAmbiguousColumns": {
+      "title": "Underline ambiguous column names",
+      "description": "Warns when a column written without an alias exists in more than one table of the same query.",
+      "type": "boolean",
+      "default": true,
+      "order": 80,
+      "enableWhen": "${config:sqlToolsPlusPlus.schema.enableDiagnostics}=='true'"
+    },
+    "sqlToolsPlusPlus.schema.checkResultClasses": {
+      "title": "Compare selected columns with the result class",
+      "description": "For GetRecordAsync<dc_clFoo>(sql) and similar calls, warns about selected columns that dc_clFoo has no property for. The class is looked up in the .cs files of the solution folder.",
+      "type": "boolean",
+      "default": true,
+      "order": 90,
+      "enableWhen": "${config:sqlToolsPlusPlus.schema.enableDiagnostics}=='true'"
+    },
+    "sqlToolsPlusPlus.schema.enableQuickInfo": {
+      "title": "Hover info for tables and columns",
+      "description": "Shows type, nullability and keys when hovering a known table or column.",
+      "type": "boolean",
+      "default": true,
+      "order": 100
+    },
+    "sqlToolsPlusPlus.schema.columnAttributeNames": {
+      "title": "Column attribute names",
+      "description": "Attributes whose first argument is the column name of a result-class property, separated by ; or ,. Default: DbColumn",
+      "type": "string",
+      "default": "DbColumn",
+      "order": 110
+    },
+    "sqlToolsPlusPlus.schema.skipAttributeNames": {
+      "title": "Skip-mapping attribute names",
+      "description": "Attributes that exclude a property from the column mapping, separated by ; or ,. Default: SkipMapping",
+      "type": "string",
+      "default": "SkipMapping",
+      "order": 120
+    },
+    "sqlToolsPlusPlus.schema.generateDbColumnAttributes": {
+      "title": "Generated classes: [DbColumn] attributes",
+      "description": "'Copy C# class for this query' writes [DbColumn(\"column\")] on PascalCase properties instead of properties named like the column.",
+      "type": "boolean",
+      "default": true,
+      "order": 130
+    },
+    "sqlToolsPlusPlus.schema.generatedClassBase": {
+      "title": "Generated classes: base type",
+      "description": "Written after the class name, e.g. IDbMappable (a PostProcess() stub is added for IDbMappable). Leave empty for none.",
+      "type": "string",
+      "default": "IDbMappable",
+      "order": 140
+    },
+    "sqlToolsPlusPlus.syntax.enableSyntaxChecks": {
+      "title": "Check T-SQL syntax",
+      "description": "Underlines T-SQL syntax errors (missing comma, unbalanced parentheses...) in red, using Microsoft's T-SQL parser. {holes} are treated as a name or a value; an error right at a {hole} is never shown. Strings that look like another dialect (LIMIT, ILIKE, backticks, :name parameters) are skipped.",
+      "type": "boolean",
+      "default": true,
+      "order": 0
+    },
+    "sqlToolsPlusPlus.syntax.formatUppercaseFunctions": {
+      "title": "Format: uppercase function names",
+      "description": "'Format SQL' also writes COUNT(, ISNULL(, DATEADD( ... in capitals. Table, column and alias names keep their case.",
+      "type": "boolean",
+      "default": true,
+      "order": 10
+    },
+    "sqlToolsPlusPlus.syntax.formatIncludeSemicolons": {
+      "title": "Format: add semicolons",
+      "description": "'Format SQL' puts a ; after every statement. Off by default: a ';' before ELSE breaks IF ... ELSE.",
+      "type": "boolean",
+      "default": false,
+      "order": 20
+    },
+    "sqlToolsPlusPlus.values.enableValueChecks": {
+      "title": "Check interpolated values",
+      "description": "Checks C# values put into SQL with $\"...{value}...\" or + value: values that are not wrapped, wrappers that would quote twice, and wrappers that don't fit the column. Table, schema and database names are never judged.",
+      "type": "boolean",
+      "default": true,
+      "order": 0
+    },
+    "sqlToolsPlusPlus.values.valueWrappers": {
+      "title": "Value wrappers",
+      "description": "Methods that turn a value into a safe SQL literal, as name=kind pairs separated by ;  kind is text, number or date (or empty for no type check). Matching uses the last part of the name. Default: mn.sql_str=text;mn.sql_num=number",
+      "type": "string",
+      "default": "mn.sql_str=text;mn.sql_num=number;mn.sql_float=number;mn.sql_date=date;mn.sql_time=date;mn.sql_bool=number;mn.sql_fk=number;mn.sql_guid=text;mn.sql_check=identifier;mn.sql_in=list;mn.sql_val=",
+      "order": 10,
+      "enableWhen": "${config:sqlToolsPlusPlus.values.enableValueChecks}=='true'"
+    },
+    "sqlToolsPlusPlus.values.safeExpressions": {
+      "title": "Safe expressions",
+      "description": "Expressions that may be put into SQL as they are (constants, not user input), separated by ;  A trailing * matches a prefix, e.g. Globals.*",
+      "type": "string",
+      "default": "Globals.databasename",
+      "order": 20,
+      "enableWhen": "${config:sqlToolsPlusPlus.values.enableValueChecks}=='true'"
+    },
+    "sqlToolsPlusPlus.values.warnUnwrappedValues": {
+      "title": "Warn about unwrapped values",
+      "description": "Warn when a value in a value position (after =, <, >, LIKE, inside IN (...) or VALUES (...)) is not wrapped.",
+      "type": "boolean",
+      "default": true,
+      "order": 30,
+      "enableWhen": "${config:sqlToolsPlusPlus.values.enableValueChecks}=='true'"
+    },
+    "sqlToolsPlusPlus.values.checkValueTypes": {
+      "title": "Check wrapper against column type",
+      "description": "Warn when a text wrapper feeds a number column or the other way round (needs a schema).",
+      "type": "boolean",
+      "default": true,
+      "order": 40,
+      "enableWhen": "${config:sqlToolsPlusPlus.values.enableValueChecks}=='true'"
+    }
+  },
+  "categories": {
+    "sqlToolsPlusPlus": { "title": "Sql Tools ++" },
+    "sqlToolsPlusPlus.detection": { "title": "Detection" },
+    "sqlToolsPlusPlus.intellisense": { "title": "IntelliSense" },
+    "sqlToolsPlusPlus.schema": { "title": "Database schema" },
+    "sqlToolsPlusPlus.syntax": { "title": "Syntax" },
+    "sqlToolsPlusPlus.values": { "title": "Interpolated values" }
+  }
+}

@@ -1,24 +1,23 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
-    <Identity Version="3.2.5" Language="en-US" Publisher="Rabii Miraoui" Id="SqlToolsPlusPlus.60a3d331-7e46-46fe-b952-c0c02f3cceb3" />
+    <Identity Version="4.0.0" Language="en-US" Publisher="Rabii Miraoui" Id="SqlToolsPlusPlus.60a3d331-7e46-46fe-b952-c0c02f3cceb3" />
     <DisplayName>Sql Tools ++</DisplayName>
-    <Description xml:space="preserve">SQL syntax highlighting, schema-aware completion, diagnostics and quick fixes for SQL inside C# strings. Internal tool.</Description>
+    <Description xml:space="preserve">SQL syntax highlighting, schema-aware completion, diagnostics and quick fixes for SQL inside C# strings. Internal tool. Requires Visual Studio 2026 (18.12 or later).</Description>
     <Icon>Resources\Icon.png</Icon>
     <PreviewImage>Resources\Preview.png</PreviewImage>
     <Tags>SQL, syntax highlighting, string literals, schema</Tags>
   </Metadata>
   <Installation>
-    <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[17.12, 19.0)">
+    <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[18.12,)">
       <ProductArchitecture>amd64</ProductArchitecture>
     </InstallationTarget>
   </Installation>
   <Dependencies>
-    <Dependency Id="Microsoft.Framework.NDP" DisplayName="Microsoft .NET Framework" Version="[4.5,)" d:Source="Manual" />
-    <Dependency Id="Microsoft.VisualStudio.MPF.16.0" DisplayName="Visual Studio MPF 16.0" Version="[16.0,17.0)" d:Source="Installed" />
+    <Dependency Id="Microsoft.Framework.NDP" DisplayName="Microsoft .NET Framework" Version="[4.8,)" d:Source="Manual" />
   </Dependencies>
   <Prerequisites>
-    <Prerequisite Id="Microsoft.VisualStudio.Component.CoreEditor" DisplayName="Visual Studio core editor" Version="[15.0,19.0)" />
+    <Prerequisite Id="Microsoft.VisualStudio.Component.CoreEditor" DisplayName="Visual Studio core editor" Version="[18.0,)" />
   </Prerequisites>
   <Assets>
     <Asset Type="Microsoft.VisualStudio.MefComponent" Path="|%CurrentProject%|" d:Source="Project" d:ProjectName="%CurrentProject%" />

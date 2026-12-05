@@ -17,6 +17,7 @@ namespace SqlTools.Options
     {
         private static SqlToolsOptionPageGrid _current;
         private static readonly SqlToolsOptionPageGrid Defaults = new SqlToolsOptionPageGrid();
+        private static UnifiedSettingsBridge _bridge;
         private static int _loadRequested;
         private static int _version;
 
@@ -43,14 +44,23 @@ namespace SqlTools.Options
             }
         }
 
-        internal static void Attach(SqlToolsOptionPageGrid page)
+        /// <param name="bridge">Connection to the Visual Studio 2026 settings page; null when that service is not available.</param>
+        internal static void Attach(SqlToolsOptionPageGrid page, UnifiedSettingsBridge bridge = null)
         {
+            Volatile.Write(ref _bridge, bridge);
             Volatile.Write(ref _current, page);
             page.ApplyIndexSettings();
             Interlocked.Increment(ref _version);
         }
 
         internal static void NotifyApplied() => Interlocked.Increment(ref _version);
+
+        /// <summary>
+        /// Copies option values to the Visual Studio 2026 settings page (all of them, or only the named properties). Called after
+        /// the old page was applied or a command changed an option, so the two never disagree. Does nothing without the bridge.
+        /// </summary>
+        internal static void PushToUnifiedSettings(SqlToolsOptionPageGrid page, params string[] propertyNames) =>
+            Volatile.Read(ref _bridge)?.Push(propertyNames);
 
         public static DetectionSettings GetDetection()
         {
@@ -91,12 +101,7 @@ namespace SqlTools.Options
 
             if (fromIni != null && fromIni.Length > 0) list.AddRange(fromIni);
             else if (!string.IsNullOrWhiteSpace(o.ConnectionString)) list.Add(o.ConnectionString.Trim());
-            foreach (var raw in (Current.AdditionalConnectionStrings ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-            {
-                string line = raw.Trim();
-                if (line.Length == 0 || line.StartsWith("#") || line.StartsWith("//")) continue;
-                list.Add(line);
-            }
+            list.AddRange(ConnectionList.Split(Current.AdditionalConnectionStrings));
             return list.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         }
 
