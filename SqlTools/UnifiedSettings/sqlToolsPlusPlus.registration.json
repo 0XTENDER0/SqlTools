@@ -2,6 +2,7 @@
   // GENERATED from SqlTools/Options/SqlToolsOptionPageGrid.cs. Do not edit by hand; run in tests/SqlTools.Tests:
   //     dotnet run -- --write-manifest
   // Setting ids are stored in the roaming profile: never rename one after a release.
+  "$schema": "https://aka.ms/unified-settings-experience/registration/schema",
   "properties": {
     "sqlToolsPlusPlus.detection.enableColoring": {
       "title": "Colorize SQL in strings",
@@ -89,56 +90,56 @@
       "description": "Folder that contains a db.ini file (one value per line: server, initial catalog, user, encrypted password) and optionally db.<name>.ini files for additional databases. The password is encrypted with Windows DPAPI; create the file with Tools > Create SQL Tools db.ini.... When set, it replaces 'Connection string'. Leave empty to use 'Connection string'.",
       "type": "string",
       "default": "",
-      "order": 0
+      "placements": [ { "category": "sqlToolsPlusPlus.schema.connection", "order": 0 } ]
     },
     "sqlToolsPlusPlus.schema.connectionString": {
       "title": "Connection string (SQL Server)",
       "description": "Used to read table and column names for suggestions. Only metadata is read, nothing is changed. Prefer a db.ini in 'Connection folder' (encrypted password) or Integrated Security: this value is stored unencrypted in your Visual Studio settings. A sqltools.schema.json file next to your code overrides this.",
       "type": "string",
       "default": "",
-      "order": 10
+      "placements": [ { "category": "sqlToolsPlusPlus.schema.connection", "order": 10 } ]
     },
     "sqlToolsPlusPlus.schema.additionalConnectionStrings": {
       "title": "Additional connection strings",
       "description": "More SQL Server connection strings, one per line (lines starting with # are ignored). Each database is identified by its Initial Catalog, so Archive.dbo.Orders or a configured database constant picks the right one automatically. The first connection string overall is the main database; 'Additional databases' are read over that one. In the Visual Studio 2026 settings page this is a single line: separate the entries with ||",
       "type": "string",
       "default": "",
-      "order": 20
+      "placements": [ { "category": "sqlToolsPlusPlus.schema.connection", "order": 20 } ]
     },
     "sqlToolsPlusPlus.schema.additionalDatabases": {
       "title": "Additional databases",
       "description": "Other databases on the same server that your queries reference by name (Archive.dbo.Orders), separated by ; or ,. Their tables are read with the same connection. In a sqltools.schema.json use a \"databases\" list instead.",
       "type": "string",
       "default": "",
-      "order": 30
+      "placements": [ { "category": "sqlToolsPlusPlus.schema.connection", "order": 30 } ]
     },
     "sqlToolsPlusPlus.schema.databaseConstants": {
       "title": "Database constants",
       "description": "C# expressions that stand for a specific database, as expression=Database pairs separated by ;  For example 'Globals.archiveDb=Archive'. In {Globals.archiveDb}.dbo.Orders the tables of that database are used. Any other {expression} before a schema name is taken to be the main database.",
       "type": "string",
       "default": "",
-      "order": 40
+      "placements": [ { "category": "sqlToolsPlusPlus.schema.connection", "order": 40 } ]
     },
     "sqlToolsPlusPlus.schema.autoRefreshHours": {
       "title": "Auto-refresh (hours)",
       "description": "How old the cached schema may get before it is re-read in the background, in whole hours. 0 = only when you run Tools > Refresh SQL Tools schema.",
       "type": "string",
       "default": "24",
-      "order": 50
+      "placements": [ { "category": "sqlToolsPlusPlus.schema.connection", "order": 50 } ]
     },
     "sqlToolsPlusPlus.schema.enableDiagnostics": {
       "title": "Underline unknown tables and columns",
       "description": "Shows a warning squiggle (with a 'did you mean' hint and a quick fix) for table names and alias.column references that don't exist in the schema.",
       "type": "boolean",
       "default": true,
-      "order": 60
+      "placements": [ { "category": "sqlToolsPlusPlus.schema.checks", "order": 60 } ]
     },
     "sqlToolsPlusPlus.schema.checkUnqualifiedColumns": {
       "title": "Underline unknown bare column names",
       "description": "Also checks column names written without an alias (SELECT fk_bank_lfd_nr FROM ...). Only done when every table in the query is known; select-list aliases, CTEs, derived tables, hints and DDL are taken into account. Turn this off if you see false positives.",
       "type": "boolean",
       "default": true,
-      "order": 70,
+      "placements": [ { "category": "sqlToolsPlusPlus.schema.checks", "order": 70 } ],
       "enableWhen": "${config:sqlToolsPlusPlus.schema.enableDiagnostics}=='true'"
     },
     "sqlToolsPlusPlus.schema.checkAmbiguousColumns": {
@@ -146,7 +147,7 @@
       "description": "Warns when a column written without an alias exists in more than one table of the same query.",
       "type": "boolean",
       "default": true,
-      "order": 80,
+      "placements": [ { "category": "sqlToolsPlusPlus.schema.checks", "order": 80 } ],
       "enableWhen": "${config:sqlToolsPlusPlus.schema.enableDiagnostics}=='true'"
     },
     "sqlToolsPlusPlus.schema.checkResultClasses": {
@@ -154,7 +155,7 @@
       "description": "For GetRecordAsync<dc_clFoo>(sql) and similar calls, warns about selected columns that dc_clFoo has no property for. The class is looked up in the .cs files of the solution folder.",
       "type": "boolean",
       "default": true,
-      "order": 90,
+      "placements": [ { "category": "sqlToolsPlusPlus.schema.resultClasses", "order": 90 } ],
       "enableWhen": "${config:sqlToolsPlusPlus.schema.enableDiagnostics}=='true'"
     },
     "sqlToolsPlusPlus.schema.enableQuickInfo": {
@@ -162,35 +163,35 @@
       "description": "Shows type, nullability and keys when hovering a known table or column.",
       "type": "boolean",
       "default": true,
-      "order": 100
+      "placements": [ { "category": "sqlToolsPlusPlus.schema.checks", "order": 100 } ]
     },
     "sqlToolsPlusPlus.schema.columnAttributeNames": {
       "title": "Column attribute names",
       "description": "Attributes whose first argument is the column name of a result-class property, separated by ; or ,. Default: DbColumn",
       "type": "string",
       "default": "DbColumn",
-      "order": 110
+      "placements": [ { "category": "sqlToolsPlusPlus.schema.resultClasses", "order": 110 } ]
     },
     "sqlToolsPlusPlus.schema.skipAttributeNames": {
       "title": "Skip-mapping attribute names",
       "description": "Attributes that exclude a property from the column mapping, separated by ; or ,. Default: SkipMapping",
       "type": "string",
       "default": "SkipMapping",
-      "order": 120
+      "placements": [ { "category": "sqlToolsPlusPlus.schema.resultClasses", "order": 120 } ]
     },
     "sqlToolsPlusPlus.schema.generateDbColumnAttributes": {
       "title": "Generated classes: [DbColumn] attributes",
       "description": "'Copy C# class for this query' writes [DbColumn(\"column\")] on PascalCase properties instead of properties named like the column.",
       "type": "boolean",
       "default": true,
-      "order": 130
+      "placements": [ { "category": "sqlToolsPlusPlus.schema.resultClasses", "order": 130 } ]
     },
     "sqlToolsPlusPlus.schema.generatedClassBase": {
       "title": "Generated classes: base type",
       "description": "Written after the class name, e.g. IDbMappable (a PostProcess() stub is added for IDbMappable). Leave empty for none.",
       "type": "string",
       "default": "IDbMappable",
-      "order": 140
+      "placements": [ { "category": "sqlToolsPlusPlus.schema.resultClasses", "order": 140 } ]
     },
     "sqlToolsPlusPlus.syntax.enableSyntaxChecks": {
       "title": "Check T-SQL syntax",
@@ -254,11 +255,27 @@
     }
   },
   "categories": {
-    "sqlToolsPlusPlus": { "title": "Sql Tools ++" },
-    "sqlToolsPlusPlus.detection": { "title": "Detection" },
-    "sqlToolsPlusPlus.intellisense": { "title": "IntelliSense" },
-    "sqlToolsPlusPlus.schema": { "title": "Database schema" },
-    "sqlToolsPlusPlus.syntax": { "title": "Syntax" },
-    "sqlToolsPlusPlus.values": { "title": "Interpolated values" }
+    "sqlToolsPlusPlus": { "title": "Sql Tools ++", "legacyOptionPageId": "c93c1776-dd41-4659-9fb0-973bb98d3867" },
+    "sqlToolsPlusPlus.detection": { "title": "Detection", "order": 100 },
+    "sqlToolsPlusPlus.intellisense": { "title": "IntelliSense", "order": 110 },
+    "sqlToolsPlusPlus.schema": { "title": "Database schema", "order": 120 },
+    "sqlToolsPlusPlus.schema.connection": {
+      "title": "Connection",
+      "order": 100,
+      "commands": [
+        { "vsct": { "text": "Create db.ini...", "set": "4b1c9ced-6ce8-4776-b55b-c2067285b486", "id": 257 } },
+        { "vsct": { "text": "Refresh schema", "set": "4b1c9ced-6ce8-4776-b55b-c2067285b486", "id": 256 } }
+      ]
+    },
+    "sqlToolsPlusPlus.schema.checks": {
+      "title": "Checks and hover info",
+      "order": 110
+    },
+    "sqlToolsPlusPlus.schema.resultClasses": {
+      "title": "Result classes",
+      "order": 120
+    },
+    "sqlToolsPlusPlus.syntax": { "title": "Syntax", "order": 130 },
+    "sqlToolsPlusPlus.values": { "title": "Interpolated values", "order": 140 }
   }
 }

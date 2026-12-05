@@ -2,6 +2,7 @@ using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Utilities.UnifiedSettings;
 using SqlTools.Logging;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Reflection;
@@ -10,18 +11,22 @@ using ISettingsManager = Microsoft.VisualStudio.Utilities.UnifiedSettings.ISetti
 namespace SqlTools.Options
 {
     /// <summary>
+    /// <para>
     /// Connects the Visual Studio 2026 settings page (Unified Settings, see UnifiedSettings/sqlToolsPlusPlus.registration.json)
     /// to <see cref="SqlToolsOptionPageGrid"/>, the object the rest of the code reads through <see cref="SqlToolsOptions"/>.
-    ///
-    /// * The Unified Settings store is the master. When it changes, the matching properties of the page object are updated
-    ///   and the usual "options applied" work runs (<c>ApplyChanges</c>), exactly as if the old dialog had been closed with OK.
-    /// * The old DialogPage stays registered until the new page is verified (TODO U3). It is kept as a mirror: what is applied
-    ///   in it is pushed here, and what changes here is saved into it, so neither can undo the other.
+    /// </para>
+    /// <para>
+    /// * The Unified Settings store is the only master. When it changes, the matching properties of the options object are updated
+    ///   and the usual "options applied" work runs (<c>ApplyChanges</c>).
+    /// * The old DialogPage is gone. Its values are read once, at the first start (<see cref="LegacyOptions"/>), and can be imported
+    ///   again with a command from an older Visual Studio.
     /// * Everything is read and written as text (see <see cref="UnifiedSettingValues"/>), the way Roslyn's persister does it.
-    ///
+    /// </para>
+    /// <para>
     /// Which property belongs to which setting is decided by <see cref="UnifiedSettingIds"/>, the same rules that generate the
     /// registration file, so the two cannot disagree. Nothing in here may throw into Visual Studio: a failure is logged and the
     /// extension simply keeps working with the values it has.
+    /// </para>
     /// </summary>
     internal sealed class UnifiedSettingsBridge
     {
@@ -34,6 +39,7 @@ namespace SqlTools.Options
             public PropertyInfo Property;
             public string Id;
             public object Default;
+            public LegacyOptions.Option Option;
         }
 
         private readonly ISettingsManager _manager;
@@ -49,16 +55,23 @@ namespace SqlTools.Options
         }
 
         /// <summary>
-        /// Brings the page object and the settings store in line (once, at start) and starts listening for changes.
-        /// Returns null when the Unified Settings service is not there; the old page then keeps working on its own.
+        /// True when the one-time copy of the old options page's values was done completely (every setting could be read). Only then
+        /// may the caller mark the old registry key as migrated; otherwise the copy is tried again at the next start.
+        /// </summary>
+        public bool LegacyMigrationComplete { get; private set; }
+
+        /// <summary>
+        /// Loads the stored values into the options object (once, at start) and starts listening for changes. <paramref name="legacy"/>
+        /// holds the values of the old options page that were not migrated yet (registry value name to value), or null.
+        /// Returns null when the Unified Settings service is not there; the options then stay at their defaults.
         /// Call on the UI thread.
         /// </summary>
-        public static UnifiedSettingsBridge TryCreate(ISettingsManager manager, SqlToolsOptionPageGrid page)
+        public static UnifiedSettingsBridge TryCreate(ISettingsManager manager, SqlToolsOptionPageGrid page, IReadOnlyDictionary<string, object> legacy = null)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             if (manager == null || page == null)
             {
-                SqlToolsLog.Warn("The Visual Studio settings service was not found; options are read from the old options page only.");
+                SqlToolsLog.Warn("The Visual Studio settings service was not found; the extension runs with its default options.");
                 return null;
             }
             try
@@ -68,12 +81,22 @@ namespace SqlTools.Options
                     .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
                     .Select(p => new { Property = p, Category = p.GetCustomAttribute<CategoryAttribute>()?.Category })
                     .Where(x => x.Category != null && x.Property.CanRead && x.Property.CanWrite)
-                    .Select(x => new Binding { Property = x.Property, Id = UnifiedSettingIds.Moniker(x.Category, x.Property.Name), Default = x.Property.GetValue(defaults) })
+                    .Select(x =>
+                    {
+                        object def = x.Property.GetValue(defaults);
+                        return new Binding
+                        {
+                            Property = x.Property,
+                            Id = UnifiedSettingIds.Moniker(x.Category, x.Property.Name),
+                            Default = def,
+                            Option = new LegacyOptions.Option(x.Property.Name, x.Property.PropertyType, def)
+                        };
+                    })
                     .Where(b => b.Id != null)
                     .ToArray();
 
                 var bridge = new UnifiedSettingsBridge(manager, page, bindings);
-                bridge.Reconcile();
+                bridge.LegacyMigrationComplete = bridge.Reconcile(legacy);
                 bridge._subscription = manager.GetReader().SubscribeToChanges(bridge.OnChanged, UnifiedSettingIds.Root + ".*");
                 return bridge;
             }
@@ -88,29 +111,62 @@ namespace SqlTools.Options
 
         /// <summary>
         /// A value equal to its default counts as "not set". Per option:
-        /// same on both sides: nothing to do.
-        /// settings store untouched (default) but the old page has a value: first start after the update, or the old page was
-        /// changed while the new one was not loaded: copy the old value over (this is the migration).
-        /// otherwise the settings store wins and the old page is updated to match.
+        /// the settings store has a value: it is loaded into the options object (the store is the master);
+        /// the store has none (default) but the old options page left one in the registry: it is copied into the store and the
+        /// options object (this is the migration); otherwise the default stays.
+        /// Returns false when some setting could not be read or copied, so the old key is not marked as migrated.
         /// </summary>
-        private void Reconcile()
+        private bool Reconcile(IReadOnlyDictionary<string, object> legacy)
         {
-            bool savedLegacy = false;
+            bool complete = true;
+            var old = LegacyOptions.Importable(_bindings.Select(b => b.Option), legacy);
             foreach (var b in _bindings)
             {
                 try
                 {
-                    object legacy = b.Property.GetValue(_page);
-                    if (!TryRead(b, out object current)) continue;      // cannot read: leave both sides alone
-                    if (Equals(current, legacy)) continue;
-
-                    if (Equals(current, b.Default)) Write(b, legacy);
-                    else { b.Property.SetValue(_page, current); savedLegacy = true; }
+                    bool hasOld = old.TryGetValue(b.Property.Name, out object oldValue);
+                    var read = Read(b, out object current);
+                    if (read != ReadResult.Value)
+                    {
+                        // Unavailable: do not write over what may be there, use the old value in memory and try the copy again next time.
+                        // Invalid (text that is no value, V17): the store has "something", so the old value is not copied over it.
+                        if (read == ReadResult.Unavailable) { complete = false; if (hasOld) b.Property.SetValue(_page, oldValue); }
+                        continue;
+                    }
+                    if (!Equals(current, b.Default)) { b.Property.SetValue(_page, current); continue; }
+                    if (!hasOld) continue;
+                    b.Property.SetValue(_page, oldValue);
+                    Write(b, oldValue);
                 }
-                catch (Exception ex) { SqlToolsLog.Warn("Setting " + b.Id + " was skipped: " + ex.Message); }
+                catch (Exception ex) { complete = false; SqlToolsLog.Warn("Setting " + b.Id + " was skipped: " + ex.Message); }
             }
             Commit();
-            if (savedLegacy) SaveLegacy();
+            return complete;
+        }
+
+        /// <summary>
+        /// Copies values of an older Visual Studio's options page (registry values of one hive) into the settings store and the options
+        /// object. Only values that differ from the default are imported; they overwrite what is set now. Returns how many options
+        /// changed. Call on the UI thread.
+        /// </summary>
+        public int Import(IReadOnlyDictionary<string, object> raw)
+        {
+            int changed = 0;
+            try
+            {
+                var old = LegacyOptions.Importable(_bindings.Select(b => b.Option), raw);
+                foreach (var b in _bindings)
+                {
+                    if (!old.TryGetValue(b.Property.Name, out object value) || Equals(value, b.Property.GetValue(_page))) continue;
+                    b.Property.SetValue(_page, value);
+                    Write(b, value);
+                    changed++;
+                }
+                Commit();
+                if (changed > 0) _page.ApplyChanges();
+            }
+            catch (Exception ex) { SqlToolsLog.Warn("Importing the settings failed: " + ex.Message); }
+            return changed;
         }
 
         // ------------------------------------------------------------------------------------------------ settings store -> page object
@@ -124,7 +180,6 @@ namespace SqlTools.Options
                 {
                     await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
                     if (!LoadAll()) return;
-                    SaveLegacy();
                     _page.ApplyChanges();
                 }
                 catch (Exception ex) { SqlToolsLog.Warn("Applying the changed settings failed: " + ex.Message); }
@@ -184,23 +239,21 @@ namespace SqlTools.Options
 
         // ------------------------------------------------------------------------------------------------ helpers
 
-        private bool TryRead(Binding b, out object value)
+        private enum ReadResult { Value, Unavailable, Invalid }
+
+        /// <summary>Unavailable: the store cannot be read now. Invalid: it holds text that is not a value of the type (for example "abc" for a number).</summary>
+        private ReadResult Read(Binding b, out object value)
         {
             value = null;
             try
             {
                 var r = _manager.GetReader().GetValue<string>(b.Id, SettingReadOptions.NoRequirements);
-                return r != null && r.Outcome == SettingRetrievalOutcome.Success && r.Value != null &&
-                       UnifiedSettingValues.TryParse(b.Property.PropertyType, r.Value, out value);
+                if (r == null || r.Outcome != SettingRetrievalOutcome.Success || r.Value == null) return ReadResult.Unavailable;
+                return UnifiedSettingValues.TryParse(b.Property.PropertyType, r.Value, out value) ? ReadResult.Value : ReadResult.Invalid;
             }
-            catch (Exception) { return false; }
+            catch (Exception) { return ReadResult.Unavailable; }
         }
 
-        /// <summary>Saves the page object into the old page's own storage, so the old page shows the same values.</summary>
-        private void SaveLegacy()
-        {
-            try { _page.SaveSettingsToStorage(); }
-            catch (Exception ex) { SqlToolsLog.Warn("Could not update the old options page: " + ex.Message); }
-        }
+        private bool TryRead(Binding b, out object value) => Read(b, out value) == ReadResult.Value;
     }
 }

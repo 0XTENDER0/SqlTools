@@ -21,6 +21,7 @@
     <Compile Include="..\..\SqlTools\Detection\ClassEditor.cs" />
     <Compile Include="..\..\SqlTools\Options\UnifiedSettingIds.cs" />
     <Compile Include="..\..\SqlTools\Options\UnifiedSettingValues.cs" />
+    <Compile Include="..\..\SqlTools\Options\LegacyOptions.cs" />
     <Content Include="sqltools.schema.sample.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

@@ -10,7 +10,7 @@ using SqlTools.Parsing;
 namespace SqlTools.Tests
 {
     /// <summary>
-    /// U1/U2: the Visual Studio 2026 settings page. Everything that can be checked without Visual Studio: the id rules, value
+    /// U1/U2/U3/U4: the Visual Studio 2026 settings page and the removal of the old options page. Everything that can be checked without Visual Studio: the id rules, value
     /// conversion, the registration file against the real <c>SqlToolsOptionPageGrid</c> source, and the packaging of the extension.
     /// What cannot (that VS accepts the file and shows the page) is listed in TODO.md under V12.
     /// </summary>
@@ -23,8 +23,10 @@ namespace SqlTools.Tests
             IdTests();
             ValueTests();
             ConnectionListTests();
+            LegacyTests();
             ManifestTests();
             PackagingTests();
+            OldPageRemovedTests();
         }
 
         // ------------------------------------------------------------------------------------------------ repository paths
@@ -69,6 +71,58 @@ namespace SqlTools.Tests
             T.Eq(5, UnifiedSettingIds.Groups.Count, "ids: the five groups of the old page");
             T.Eq("Detection,IntelliSense,Database schema,Syntax,Interpolated values",
                  string.Join(",", UnifiedSettingIds.Groups.Select(g => g.Key)), "ids: groups keep the order of the old page (U2)");
+
+            // U4: sub-groups, group order
+            T.Eq(100, UnifiedSettingIds.GroupOrder("Detection"), "ids: first group order");
+            T.Eq(140, UnifiedSettingIds.GroupOrder("Interpolated values"), "ids: last group order");
+            T.Eq(-1, UnifiedSettingIds.GroupOrder("Nope"), "ids: unknown group has no order");
+            T.Eq("connection,checks,resultClasses", string.Join(",", UnifiedSettingIds.SubGroups.Select(x => x.IdSegment)), "ids: sub-groups of the schema group");
+            T.Eq("sqlToolsPlusPlus.schema.connection", UnifiedSettingIds.FindSubGroup("Database schema", "Connection").Id, "ids: sub-group id");
+            T.Check(UnifiedSettingIds.FindSubGroup("Detection", "Connection") == null, "ids: a sub-group belongs to its own group only");
+            T.Check(UnifiedSettingIds.SubGroups.All(x => UnifiedSettingIds.GroupId(x.Group) != null), "ids: every sub-group names a real group");
+            T.Eq(UnifiedSettingIds.SubGroups.Count, UnifiedSettingIds.SubGroups.Select(x => x.Id).Distinct().Count(), "ids: sub-group ids are unique");
+        }
+
+        // ------------------------------------------------------------------------------------------------ the old page's values (U3, U4)
+
+        private static void LegacyTests()
+        {
+            var number = new LegacyOptions.Option("AutoRefreshHours", typeof(int), 24);
+            var flag = new LegacyOptions.Option("EnableColoring", typeof(bool), true);
+            var mode = new LegacyOptions.Option("KeywordCasing", typeof(Sample), Sample.Alpha);
+            var text = new LegacyOptions.Option("ConnectionIniFolder", typeof(string), "");
+            object v;
+
+            // what the DialogPage wrote: "True"/"False", digits, member names, text
+            T.Check(LegacyOptions.TryImport(flag, "False", out v) && (bool)v == false, "legacy: a changed bool is imported");
+            T.Check(!LegacyOptions.TryImport(flag, "True", out _), "legacy: a bool at its default counts as not set");
+            T.Check(LegacyOptions.TryImport(number, "12", out v) && (int)v == 12, "legacy: a changed number is imported");
+            T.Check(LegacyOptions.TryImport(number, 6, out v) && (int)v == 6, "legacy: a number stored as a DWORD is imported too");
+            T.Check(!LegacyOptions.TryImport(number, "24", out _), "legacy: a number at its default counts as not set");
+            T.Check(!LegacyOptions.TryImport(number, "abc", out _), "legacy: text for a number is ignored");
+            T.Check(LegacyOptions.TryImport(mode, "MatchTyped", out v) && (Sample)v == Sample.MatchTyped, "legacy: an enum by member name");
+            T.Check(!LegacyOptions.TryImport(mode, "Gone", out _), "legacy: an enum member that does not exist is ignored");
+            T.Check(LegacyOptions.TryImport(text, @"\\server\share", out v) && (string)v == @"\\server\share", "legacy: text as it is");
+            T.Check(!LegacyOptions.TryImport(text, "", out _), "legacy: empty text counts as not set");
+            T.Check(!LegacyOptions.TryImport(text, null, out _), "legacy: a missing value is ignored");
+
+            var raw = new Dictionary<string, object> { ["AutoRefreshHours"] = "12", ["EnableColoring"] = "True", ["Unknown"] = "x", ["ConnectionIniFolder"] = @"C:\db" };
+            var all = LegacyOptions.Importable(new[] { number, flag, mode, text }, raw);
+            T.Eq(2, all.Count, "legacy: only changed, known options are importable");
+            T.Check(all.ContainsKey("AutoRefreshHours") && all.ContainsKey("ConnectionIniFolder"), "legacy: the importable ones");
+            T.Eq(0, LegacyOptions.Importable(new[] { number }, null).Count, "legacy: no registry values, nothing to import");
+
+            // the hives of installed Visual Studio versions (U4: import from VS 2022)
+            int major;
+            T.Check(LegacyOptions.IsOlderVisualStudioHive("17.0_a1b2c3d4", out major) && major == 17, "hive: Visual Studio 2022");
+            T.Check(LegacyOptions.IsOlderVisualStudioHive("16.0", out major) && major == 16, "hive: Visual Studio 2019 default instance");
+            T.Check(!LegacyOptions.IsOlderVisualStudioHive("18.0_a1b2c3d4", out _), "hive: Visual Studio 2026 itself is not older");
+            T.Check(!LegacyOptions.IsOlderVisualStudioHive("17.0_a1b2c3d4_Config", out _), "hive: the private configuration hive holds no user options");
+            T.Check(!LegacyOptions.IsOlderVisualStudioHive("17.0Exp", out _), "hive: experimental instance");
+            T.Check(!LegacyOptions.IsOlderVisualStudioHive("Setup", out _) && !LegacyOptions.IsOlderVisualStudioHive("", out _) && !LegacyOptions.IsOlderVisualStudioHive(null, out _), "hive: other keys");
+
+            // the key the old page used must stay what the grid class is called (namespace + class name)
+            T.Eq(@"DialogPage\" + "SqlTools.Options." + ManifestGenerator.GridClass, LegacyOptions.RegistryPath, "legacy: registry key = namespace and class name of the grid");
         }
 
         // ------------------------------------------------------------------------------------------------ values
@@ -226,6 +280,60 @@ namespace SqlTools.Tests
                 }
             }
 
+            // 4b. U4: sub-groups are placements, ids stay; buttons; legacy id; group order
+            T.Eq("https://aka.ms/unified-settings-experience/registration/schema", doc.RootElement.GetProperty("$schema").GetString(), "manifest: $schema");
+            T.Eq(UnifiedSettingIds.LegacyOptionPageId, cats.GetProperty(UnifiedSettingIds.Root).GetProperty("legacyOptionPageId").GetString(), "manifest: root category points to the old page id");
+            T.Check(Guid.TryParse(UnifiedSettingIds.LegacyOptionPageId, out _) && !UnifiedSettingIds.LegacyOptionPageId.StartsWith("{"), "manifest: legacy page id is a GUID without braces (like the Python Tools file)");
+            foreach (var g in UnifiedSettingIds.Groups)
+                T.Eq(UnifiedSettingIds.GroupOrder(g.Key), cats.GetProperty(UnifiedSettingIds.GroupId(g.Key)).GetProperty("order").GetInt32(), "manifest: category order of " + g.Key);
+            foreach (var sub in UnifiedSettingIds.SubGroups)
+            {
+                T.Check(cats.TryGetProperty(sub.Id, out var sc) && sc.GetProperty("title").GetString() == sub.Title && sc.TryGetProperty("order", out _), "manifest: sub-category " + sub.Title);
+                T.Check(settings.Any(x => x.SubGroup == sub.Title), "manifest: sub-group " + sub.Title + " is not empty");
+            }
+            foreach (var s in settings)
+            {
+                var e = props.GetProperty(s.Id);
+                if (s.SubGroupInfo == null)
+                {
+                    T.Check(e.TryGetProperty("order", out _) && !e.TryGetProperty("placements", out _), "manifest: " + s.Property + " is in its group with an order");
+                    continue;
+                }
+                var pl = e.GetProperty("placements");
+                T.Eq(1, pl.GetArrayLength(), "manifest: one placement for " + s.Property);
+                T.Eq(s.SubGroupInfo.Id, pl[0].GetProperty("category").GetString(), "manifest: placement category of " + s.Property);
+                T.Eq(s.Order, pl[0].GetProperty("order").GetInt32(), "manifest: placement order of " + s.Property);
+                T.Check(!e.TryGetProperty("order", out _), "manifest: " + s.Property + " has its order in the placement only");
+                T.Check(s.Id.StartsWith(UnifiedSettingIds.GroupId(s.Group) + "."), "manifest: placing " + s.Property + " in a sub-group did not change its id");
+            }
+            T.Eq(15, settings.Count(x => x.Group == "Database schema"), "manifest: the 15 schema options");
+            T.Eq(15, settings.Count(x => x.Group == "Database schema" && x.SubGroupInfo != null), "manifest: every schema option is in a sub-group");
+            T.Check(settings.Where(x => x.Group != "Database schema").All(x => x.SubGroupInfo == null), "manifest: other groups have no sub-groups");
+            T.Eq("Connection", byId["sqlToolsPlusPlus.schema.connectionIniFolder"].SubGroup, "manifest: connection folder is in Connection");
+            T.Eq("Checks and hover info", byId["sqlToolsPlusPlus.schema.enableQuickInfo"].SubGroup, "manifest: hover is in Checks and hover info");
+            T.Eq("Result classes", byId["sqlToolsPlusPlus.schema.checkResultClasses"].SubGroup, "manifest: result class check is in Result classes");
+
+            // buttons for Tools-menu commands: the command must exist in the vsct (set GUID + id)
+            var vsct = XDocument.Load(Path.Combine(RepoRoot(), "SqlTools", "SqlToolsPackage.vsct"));
+            XNamespace vns = "http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable";
+            var set = vsct.Descendants(vns + "GuidSymbol").Single(x => (string)x.Attribute("name") == "guidSqlToolsCmdSet");
+            T.Eq(UnifiedSettingIds.CommandSetGuid, ((string)set.Attribute("value")).Trim('{', '}').ToLowerInvariant(), "manifest: button command set = vsct command set");
+            var vsctIds = set.Elements(vns + "IDSymbol").Select(x => Convert.ToInt32((string)x.Attribute("value"), 16)).ToHashSet();
+            T.Check(UnifiedSettingIds.Commands.Count >= 2, "manifest: buttons for Create db.ini and Refresh schema");
+            foreach (var c in UnifiedSettingIds.Commands)
+            {
+                T.Check(vsctIds.Contains(c.CommandId), "manifest: button \"" + c.Text + "\" is a command of the vsct", "0x" + c.CommandId.ToString("X4"));
+                T.Check(cats.TryGetProperty(c.CategoryId, out var cc) && cc.TryGetProperty("commands", out var arr) &&
+                        arr.EnumerateArray().Any(a => a.GetProperty("vsct").GetProperty("id").GetInt32() == c.CommandId && a.GetProperty("vsct").GetProperty("set").GetString() == c.CommandSet),
+                        "manifest: category has the button " + c.Text);
+            }
+            string package = File.ReadAllText(Path.Combine(RepoRoot(), "SqlTools", "SqlToolsPackage.cs"));
+            T.Check(package.Contains("CreateDbIniCommandId = 0x0101") && package.Contains("RefreshSchemaCommandId = 0x0100"), "manifest: button ids are the package's command ids");
+            T.Check(UnifiedSettingIds.Commands.Any(c => c.CommandId == 0x0101) && UnifiedSettingIds.Commands.Any(c => c.CommandId == 0x0100), "manifest: buttons are Create db.ini (0x0101) and Refresh schema (0x0100)");
+
+            // numbers stay string settings until a shipping file with "type": "integer" is found
+            T.Eq("string", props.GetProperty("sqlToolsPlusPlus.schema.autoRefreshHours").GetProperty("type").GetString(), "manifest: auto-refresh is still a string setting");
+
             // 5. order inside each group follows the page (increasing, unique)
             foreach (var g in UnifiedSettingIds.Groups)
             {
@@ -281,6 +389,47 @@ namespace SqlTools.Tests
             string info = File.ReadAllText(Path.Combine(root, "SqlTools", "Properties", "AssemblyInfo.cs"));
             T.Check(info.Contains("AssemblyVersion(\"" + version.Major + "." + version.Minor + "." + version.Build + ".0\")"), "package: AssemblyInfo version matches the manifest", version.ToString());
         }
+
+        // ------------------------------------------------------------------------------------------------ U3: the old options page is gone
+
+        private static void OldPageRemovedTests()
+        {
+            string root = RepoRoot();
+            string package = File.ReadAllText(Path.Combine(root, "SqlTools", "SqlToolsPackage.cs"));
+            string csproj = File.ReadAllText(Path.Combine(root, "SqlTools", "SqlTools.csproj"));
+            string grid = File.ReadAllText(GridSource());
+            string bridge = File.ReadAllText(Path.Combine(root, "SqlTools", "Options", "UnifiedSettingsBridge.cs"));
+            string options = File.ReadAllText(Path.Combine(root, "SqlTools", "Options", "SqlToolsOptions.cs"));
+
+            T.Check(!package.Contains("ProvideOptionPage"), "U3: the package registers no options page");
+            T.Check(!package.Contains("GetDialogPage"), "U3: the package does not create a DialogPage");
+            T.Check(package.Contains("ProvideSettingsManifest"), "U3: the settings manifest stays registered");
+            T.Check(!csproj.Contains("System.Design"), "U3: no System.Design reference (it was for the folder and multi-line editors)");
+            T.Check(!csproj.Contains("<SubType>Component</SubType>"), "U3: the options class is no designer component any more");
+
+            var cls = CSharpClass(grid, ManifestGenerator.GridClass);
+            T.Check(cls != null && cls.BaseList == null, "U3: the options class has no base class", cls?.BaseList?.ToString());
+            T.Check(!grid.Contains("DialogPage"), "U3: the options class is not a DialogPage");
+            T.Check(!grid.Contains("OnApply") && !grid.Contains("Microsoft.VisualStudio.Shell"), "U3: no apply hook and no Visual Studio shell types in the options class");
+            T.Check(!grid.Contains("[Editor(") && !grid.Contains("[Guid("), "U3: no editor or GUID attributes on the options class");
+            T.Check(!bridge.Contains("SaveLegacy") && !bridge.Contains("SaveSettingsToStorage"), "U3: the bridge no longer mirrors into the old page");
+            T.Check(!options.Contains("SaveSettingsToStorage") && !options.Contains("LoadSettingsFromStorage"), "U3: no storage calls of the old page");
+            foreach (var file in Directory.GetFiles(Path.Combine(root, "SqlTools"), "*.cs", SearchOption.AllDirectories))
+            {
+                if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) || file.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar)) continue;
+                string text = File.ReadAllText(file);
+                T.Check(!text.Contains("SaveSettingsToStorage") && !text.Contains("LoadSettingsFromStorage"), "U3: " + Path.GetFileName(file) + " does not use the old page's storage");
+            }
+
+            // the options still carry what the generator needs, and the old class name/namespace (it is the registry key of the old values)
+            T.Check(grid.Contains("namespace SqlTools.Options") && grid.Contains("public class SqlToolsOptionPageGrid"), "U3: class name and namespace unchanged (old registry key)");
+            T.Check(new FileInfo(Path.Combine(root, "SqlTools", "Options", "LegacyOptionsRegistry.cs")).Exists, "U3: the one-time migration reader exists");
+            T.Check(package.Contains("LegacyOptions.DoneMarker") && package.Contains("bridge.LegacyMigrationComplete"), "U3: the migration is marked done only when it completed");
+        }
+
+        private static Microsoft.CodeAnalysis.CSharp.Syntax.ClassDeclarationSyntax CSharpClass(string source, string name) =>
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source).GetRoot().DescendantNodes()
+                .OfType<Microsoft.CodeAnalysis.CSharp.Syntax.ClassDeclarationSyntax>().FirstOrDefault(c => c.Identifier.Text == name);
 
         private static string PackageVersion(string csproj, string id)
         {

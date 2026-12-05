@@ -10,7 +10,7 @@ using System.Threading;
 namespace SqlTools.Options
 {
     /// <summary>
-    /// Thread-safe access to the option page for the classifier, taggers and completion source. Until the package
+    /// Thread-safe access to the options for the classifier, taggers and completion source. Until the package
     /// has loaded, defaults are returned and the package load is requested (the same trick the old extension used).
     /// </summary>
     internal static class SqlToolsOptions
@@ -56,11 +56,18 @@ namespace SqlTools.Options
         internal static void NotifyApplied() => Interlocked.Increment(ref _version);
 
         /// <summary>
-        /// Copies option values to the Visual Studio 2026 settings page (all of them, or only the named properties). Called after
-        /// the old page was applied or a command changed an option, so the two never disagree. Does nothing without the bridge.
+        /// Copies option values to the Visual Studio 2026 settings store (all of them, or only the named properties). Called after a
+        /// command changed an option, so the page shows it and it survives a restart. Does nothing without the bridge.
         /// </summary>
-        internal static void PushToUnifiedSettings(SqlToolsOptionPageGrid page, params string[] propertyNames) =>
+        internal static void PushToUnifiedSettings(params string[] propertyNames) =>
             Volatile.Read(ref _bridge)?.Push(propertyNames);
+
+        /// <summary>
+        /// Copies the values of an older Visual Studio's options page (see <see cref="LegacyOptions"/>) into the settings. Returns how many
+        /// options changed, or -1 when the settings service is not available. UI thread.
+        /// </summary>
+        internal static int ImportFromOlderVisualStudio(IReadOnlyDictionary<string, object> registryValues) =>
+            Volatile.Read(ref _bridge)?.Import(registryValues) ?? -1;
 
         public static DetectionSettings GetDetection()
         {

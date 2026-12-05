@@ -1,11 +1,10 @@
-using Microsoft.VisualStudio.Shell;
 using SqlTools.Detection;
 using SqlTools.Parsing;
 using SqlTools.Schema;
 using System;
 using System.ComponentModel;
 using System.Linq;
-using System.Runtime.InteropServices;
+using System.Reflection;
 
 namespace SqlTools.Options
 {
@@ -44,8 +43,16 @@ namespace SqlTools.Options
         [Description("Whenever the query has more than one table")]
         WhenMultipleSources
     }
-    [Guid("c93c1776-dd41-4659-9fb0-973bb98d3867")]
-    public class SqlToolsOptionPageGrid : DialogPage
+
+    /// <summary>
+    /// All options of the extension, one property per option. This is a plain object: the settings of Visual Studio 2026
+    /// (Unified Settings, see UnifiedSettings/sqlToolsPlusPlus.registration.json) are the only place users change them, and
+    /// <see cref="UnifiedSettingsBridge"/> copies the stored values into the properties. The registration file is generated from
+    /// this class (tests/SqlTools.Tests, <c>dotnet run -- --write-manifest</c>), so every option needs [Category], [DisplayName],
+    /// [Description] and an initialiser. The class name and namespace stay as they were: the old options page stored its values
+    /// under that name in the registry, which the one-time migration reads (<see cref="LegacyOptions"/>).
+    /// </summary>
+    public class SqlToolsOptionPageGrid
     {
         // ---------------------------------------------------------------- Detection / colouring
 
@@ -109,77 +116,87 @@ namespace SqlTools.Options
 
         // ---------------------------------------------------------------- Schema
 
+        [UnifiedSetting(SubGroup = "Connection")]
         [Category("Database schema")]
         [DisplayName("Connection folder (db.ini)")]
         [Description("Folder that contains a db.ini file (one value per line: server, initial catalog, user, encrypted password) and optionally db.<name>.ini files for additional databases. The password is encrypted with Windows DPAPI; create the file with Tools > Create SQL Tools db.ini.... When set, it replaces 'Connection string'. Leave empty to use 'Connection string'.")]
-        [Editor("System.Windows.Forms.Design.FolderNameEditor, System.Design", "System.Drawing.Design.UITypeEditor, System.Drawing")]
         public string ConnectionIniFolder { get; set; } = "";
 
+        [UnifiedSetting(SubGroup = "Connection")]
         [Category("Database schema")]
         [DisplayName("Connection string (SQL Server)")]
         [Description("Used to read table and column names for suggestions. Only metadata is read, nothing is changed. Prefer a db.ini in 'Connection folder' (encrypted password) or Integrated Security: this value is stored unencrypted in your Visual Studio settings. A sqltools.schema.json file next to your code overrides this.")]
         public string ConnectionString { get; set; } = "";
+        [UnifiedSetting(SubGroup = "Connection")]
         [Category("Database schema")]
         [DisplayName("Additional connection strings")]
         [Description("More SQL Server connection strings, one per line (lines starting with # are ignored). Each database is identified by its Initial Catalog, so Archive.dbo.Orders or a configured database constant picks the right one automatically. The first connection string overall is the main database; 'Additional databases' are read over that one. In the Visual Studio 2026 settings page this is a single line: separate the entries with ||")]
-        [Editor("System.ComponentModel.Design.MultilineStringEditor, System.Design", "System.Drawing.Design.UITypeEditor, System.Drawing")]
         public string AdditionalConnectionStrings { get; set; } = "";
 
+        [UnifiedSetting(SubGroup = "Connection")]
         [Category("Database schema")]
         [DisplayName("Additional databases")]
         [Description("Other databases on the same server that your queries reference by name (Archive.dbo.Orders), separated by ; or ,. Their tables are read with the same connection. In a sqltools.schema.json use a \"databases\" list instead.")]
         public string AdditionalDatabases { get; set; } = "";
 
+        [UnifiedSetting(SubGroup = "Connection")]
         [Category("Database schema")]
         [DisplayName("Database constants")]
         [Description("C# expressions that stand for a specific database, as expression=Database pairs separated by ;  For example 'Globals.archiveDb=Archive'. In {Globals.archiveDb}.dbo.Orders the tables of that database are used. Any other {expression} before a schema name is taken to be the main database.")]
         public string DatabaseConstants { get; set; } = "";
 
+        [UnifiedSetting(SubGroup = "Connection")]
         [Category("Database schema")]
         [DisplayName("Auto-refresh (hours)")]
         [Description("How old the cached schema may get before it is re-read in the background, in whole hours. 0 = only when you run Tools > Refresh SQL Tools schema.")]
         public int AutoRefreshHours { get; set; } = 24;
 
+        [UnifiedSetting(SubGroup = "Checks and hover info")]
         [Category("Database schema")]
         [DisplayName("Underline unknown tables and columns")]
         [Description("Shows a warning squiggle (with a 'did you mean' hint and a quick fix) for table names and alias.column references that don't exist in the schema.")]
         public bool EnableDiagnostics { get; set; } = true;
 
-        [UnifiedSetting(EnabledWhen = nameof(EnableDiagnostics))]
+        [UnifiedSetting(SubGroup = "Checks and hover info", EnabledWhen = nameof(EnableDiagnostics))]
         [Category("Database schema")]
         [DisplayName("Underline unknown bare column names")]
         [Description("Also checks column names written without an alias (SELECT fk_bank_lfd_nr FROM ...). Only done when every table in the query is known; select-list aliases, CTEs, derived tables, hints and DDL are taken into account. Turn this off if you see false positives.")]
         public bool CheckUnqualifiedColumns { get; set; } = true;
-        [UnifiedSetting(EnabledWhen = nameof(EnableDiagnostics))]
+        [UnifiedSetting(SubGroup = "Checks and hover info", EnabledWhen = nameof(EnableDiagnostics))]
         [Category("Database schema")]
         [DisplayName("Underline ambiguous column names")]
         [Description("Warns when a column written without an alias exists in more than one table of the same query.")]
         public bool CheckAmbiguousColumns { get; set; } = true;
 
-        [UnifiedSetting(EnabledWhen = nameof(EnableDiagnostics))]
+        [UnifiedSetting(SubGroup = "Result classes", EnabledWhen = nameof(EnableDiagnostics))]
         [Category("Database schema")]
         [DisplayName("Compare selected columns with the result class")]
         [Description("For GetRecordAsync<dc_clFoo>(sql) and similar calls, warns about selected columns that dc_clFoo has no property for. The class is looked up in the .cs files of the solution folder.")]
         public bool CheckResultClasses { get; set; } = true;
 
+        [UnifiedSetting(SubGroup = "Checks and hover info")]
         [Category("Database schema")]
         [DisplayName("Hover info for tables and columns")]
         [Description("Shows type, nullability and keys when hovering a known table or column.")]
         public bool EnableQuickInfo { get; set; } = true;
+        [UnifiedSetting(SubGroup = "Result classes")]
         [Category("Database schema")]
         [DisplayName("Column attribute names")]
         [Description("Attributes whose first argument is the column name of a result-class property, separated by ; or ,. Default: DbColumn")]
         public string ColumnAttributeNames { get; set; } = "DbColumn";
 
+        [UnifiedSetting(SubGroup = "Result classes")]
         [Category("Database schema")]
         [DisplayName("Skip-mapping attribute names")]
         [Description("Attributes that exclude a property from the column mapping, separated by ; or ,. Default: SkipMapping")]
         public string SkipAttributeNames { get; set; } = "SkipMapping";
+        [UnifiedSetting(SubGroup = "Result classes")]
         [Category("Database schema")]
         [DisplayName("Generated classes: [DbColumn] attributes")]
         [Description("'Copy C# class for this query' writes [DbColumn(\"column\")] on PascalCase properties instead of properties named like the column.")]
         public bool GenerateDbColumnAttributes { get; set; } = true;
 
+        [UnifiedSetting(SubGroup = "Result classes")]
         [Category("Database schema")]
         [DisplayName("Generated classes: base type")]
         [Description("Written after the class name, e.g. IDbMappable (a PostProcess() stub is added for IDbMappable). Leave empty for none.")]
@@ -243,16 +260,17 @@ namespace SqlTools.Options
         [Description("Warn when a text wrapper feeds a number column or the other way round (needs a schema).")]
         public bool CheckValueTypes { get; set; } = true;
 
-        protected override void OnApply(PageApplyEventArgs e)
+        /// <summary>Name, type and default of every option (the properties that have a [Category]); used to read the values of the old options page.</summary>
+        internal static System.Collections.Generic.List<LegacyOptions.Option> DescribeOptions()
         {
-            base.OnApply(e);
-            // This legacy page stays until the Visual Studio 2026 settings page is verified (TODO U3). The new page is the master,
-            // so what is applied here is copied over to it; otherwise the change would be undone at the next start.
-            if (e.ApplyBehavior == ApplyKind.Apply) SqlToolsOptions.PushToUnifiedSettings(this);
-            ApplyChanges();
+            var defaults = new SqlToolsOptionPageGrid();
+            return typeof(SqlToolsOptionPageGrid).GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .Where(p => p.GetCustomAttribute<CategoryAttribute>() != null && p.CanRead && p.CanWrite)
+                .Select(p => new LegacyOptions.Option(p.Name, p.PropertyType, p.GetValue(defaults)))
+                .ToList();
         }
 
-        /// <summary>What happens after the settings changed (also used when a command changes a setting without the dialog).</summary>
+        /// <summary>What happens after the settings changed (the settings store changed, or a command changed an option).</summary>
         internal void ApplyChanges()
         {
             ApplyIndexSettings();

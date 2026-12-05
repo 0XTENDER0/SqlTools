@@ -21,8 +21,10 @@ namespace SqlTools.Tests
     /// </para>
     /// <para>
     /// Only schema keys that shipping extensions are known to use are written: title, description, type (boolean / string),
-    /// default, order, enum, enumItemLabels, enableWhen, and "categories" with a title. Numbers are string settings (see
-    /// <see cref="UnifiedSettingValues"/>); there is no verified "integer" example to copy yet.
+    /// default, order, enum, enumItemLabels, enableWhen (Roslyn), and, from the Python Tools registration file (microsoft/PTVS,
+    /// PythonTools.registration.json): "$schema", "placements" (a setting shown in a category other than the one in its id),
+    /// categories with "order", "legacyOptionPageId" and "commands" ({ "vsct": { text, set, id } } = a button for a menu command).
+    /// Numbers are string settings (see <see cref="UnifiedSettingValues"/>); no shipping file with "type": "integer" was found.
     /// </para>
     /// </summary>
     internal static class ManifestGenerator
@@ -31,7 +33,8 @@ namespace SqlTools.Tests
 
         internal sealed class Setting
         {
-            public string Property, Group, Id, Title, Description, TypeName, DefaultText, EnabledWhenProperty, EnabledWhenId;
+            public string Property, Group, Id, Title, Description, TypeName, DefaultText, EnabledWhenProperty, EnabledWhenId, SubGroup;
+            public UnifiedSettingIds.SubGroupInfo SubGroupInfo;
             public bool IsEnum, IsBool, IsInt;
             public List<KeyValuePair<string, string>> Choices;      // JSON value, label
             public int Order;
@@ -83,8 +86,14 @@ namespace SqlTools.Tests
                     IsBool = typeName == "bool",
                     IsInt = typeName == "int",
                     IsEnum = enums.ContainsKey(typeName),
-                    EnabledWhenProperty = EnabledWhen(p.AttributeLists)
+                    EnabledWhenProperty = EnabledWhen(p.AttributeLists),
+                    SubGroup = UnifiedSettingArg(p.AttributeLists, "SubGroup")
                 };
+                if (s.SubGroup != null)
+                {
+                    s.SubGroupInfo = UnifiedSettingIds.FindSubGroup(category, s.SubGroup)
+                        ?? throw new InvalidOperationException("Option " + name + ": SubGroup \"" + s.SubGroup + "\" is not a sub-group of \"" + category + "\" in UnifiedSettingIds.SubGroups.");
+                }
                 if (!s.IsBool && !s.IsInt && !s.IsEnum && typeName != "string")
                     throw new InvalidOperationException("Option " + name + ": type " + typeName + " is not supported by the settings page (bool, int, string or an enum).");
 
@@ -119,6 +128,7 @@ namespace SqlTools.Tests
             sb.Append("  // GENERATED from SqlTools/Options/SqlToolsOptionPageGrid.cs. Do not edit by hand; run in tests/SqlTools.Tests:\n");
             sb.Append("  //     dotnet run -- --write-manifest\n");
             sb.Append("  // Setting ids are stored in the roaming profile: never rename one after a release.\n");
+            sb.Append("  \"$schema\": \"https://aka.ms/unified-settings-experience/registration/schema\",\n");
             sb.Append("  \"properties\": {\n");
 
             var ordered = new List<Setting>();
@@ -137,16 +147,41 @@ namespace SqlTools.Tests
                     sb.Append("      \"enumItemLabels\": [ ").Append(string.Join(", ", s.Choices.Select(c => Q(c.Value)))).Append(" ],\n");
                 }
                 sb.Append("      \"default\": ").Append(s.IsBool ? s.DefaultText : Q(s.DefaultText)).Append(",\n");
-                sb.Append("      \"order\": ").Append(s.Order);
+                if (s.SubGroupInfo != null)
+                    sb.Append("      \"placements\": [ { \"category\": ").Append(Q(s.SubGroupInfo.Id)).Append(", \"order\": ").Append(s.Order).Append(" } ]");
+                else
+                    sb.Append("      \"order\": ").Append(s.Order);
                 if (s.EnabledWhenId != null)
                     sb.Append(",\n      \"enableWhen\": ").Append(Q("${config:" + s.EnabledWhenId + "}=='true'"));
                 sb.Append("\n    }").Append(i < ordered.Count - 1 ? "," : "").Append("\n");
             }
             sb.Append("  },\n");
             sb.Append("  \"categories\": {\n");
-            sb.Append("    ").Append(Q(UnifiedSettingIds.Root)).Append(": { \"title\": ").Append(Q(UnifiedSettingIds.RootTitle)).Append(" }");
+            sb.Append("    ").Append(Q(UnifiedSettingIds.Root)).Append(": { \"title\": ").Append(Q(UnifiedSettingIds.RootTitle))
+              .Append(", \"legacyOptionPageId\": ").Append(Q(UnifiedSettingIds.LegacyOptionPageId)).Append(" }");
             foreach (var g in UnifiedSettingIds.Groups)
-                sb.Append(",\n    ").Append(Q(UnifiedSettingIds.GroupId(g.Key))).Append(": { \"title\": ").Append(Q(g.Key)).Append(" }");
+            {
+                sb.Append(",\n    ").Append(Q(UnifiedSettingIds.GroupId(g.Key))).Append(": { \"title\": ").Append(Q(g.Key))
+                  .Append(", \"order\": ").Append(UnifiedSettingIds.GroupOrder(g.Key)).Append(" }");
+                int n = 0;
+                foreach (var sub in UnifiedSettingIds.SubGroups.Where(x => x.Group == g.Key))
+                {
+                    sb.Append(",\n    ").Append(Q(sub.Id)).Append(": {\n");
+                    sb.Append("      \"title\": ").Append(Q(sub.Title)).Append(",\n");
+                    sb.Append("      \"order\": ").Append(100 + 10 * n++);
+                    var commands = UnifiedSettingIds.Commands.Where(c => c.CategoryId == sub.Id).ToList();
+                    if (commands.Count > 0)
+                    {
+                        sb.Append(",\n      \"commands\": [\n");
+                        for (int i = 0; i < commands.Count; i++)
+                            sb.Append("        { \"vsct\": { \"text\": ").Append(Q(commands[i].Text)).Append(", \"set\": ").Append(Q(commands[i].CommandSet))
+                              .Append(", \"id\": ").Append(commands[i].CommandId.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(" } }")
+                              .Append(i < commands.Count - 1 ? ",\n" : "\n");
+                        sb.Append("      ]");
+                    }
+                    sb.Append("\n    }");
+                }
+            }
             sb.Append("\n  }\n}\n");
             return sb.ToString();
         }
@@ -189,6 +224,23 @@ namespace SqlTools.Tests
                 if (n != attributeName && n != attributeName + "Attribute") continue;
                 var arg = a.ArgumentList?.Arguments.FirstOrDefault()?.Expression;
                 if (arg is LiteralExpressionSyntax lit && lit.IsKind(SyntaxKind.StringLiteralExpression)) return lit.Token.ValueText;
+            }
+            return null;
+        }
+
+        /// <summary>A string-literal named argument of [UnifiedSetting(...)], for example SubGroup = "Connection".</summary>
+        private static string UnifiedSettingArg(SyntaxList<AttributeListSyntax> lists, string argumentName)
+        {
+            foreach (var a in lists.SelectMany(l => l.Attributes))
+            {
+                string n = a.Name.ToString();
+                if (n is not "UnifiedSetting" and not "UnifiedSettingAttribute") continue;
+                foreach (var arg in a.ArgumentList?.Arguments ?? default)
+                {
+                    if (arg.NameEquals?.Name.Identifier.Text != argumentName) continue;
+                    if (arg.Expression is LiteralExpressionSyntax lit && lit.IsKind(SyntaxKind.StringLiteralExpression)) return lit.Token.ValueText;
+                    throw new InvalidOperationException(argumentName + " must be written as a string literal, found " + arg.Expression);
+                }
             }
             return null;
         }

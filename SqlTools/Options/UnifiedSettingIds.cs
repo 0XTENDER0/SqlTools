@@ -28,6 +28,76 @@ namespace SqlTools.Options
             new KeyValuePair<string, string>("Interpolated values", "values"),
         };
 
+        /// <summary>
+        /// Display order of the five groups on the page (the "order" of a category). The first group comes first; the sub-groups
+        /// of a group use the same scheme inside it. The key is a real one: shipping extensions use it on categories.
+        /// </summary>
+        public static int GroupOrder(string categoryName)
+        {
+            for (int i = 0; i < Groups.Count; i++)
+                if (string.Equals(Groups[i].Key, categoryName, StringComparison.Ordinal)) return 100 + 10 * i;
+            return -1;
+        }
+
+        /// <summary>
+        /// Sub-groups of a group, in display order: the group's [Category] text, the title of the sub-group (what the options write
+        /// in <c>[UnifiedSetting(SubGroup = ...)]</c>) and the id segment. An option is <em>placed</em> in its sub-group; its own id
+        /// does not change, so stored values stay where they are.
+        /// </summary>
+        public static readonly IReadOnlyList<SubGroupInfo> SubGroups = new[]
+        {
+            new SubGroupInfo("Database schema", "Connection", "connection"),
+            new SubGroupInfo("Database schema", "Checks and hover info", "checks"),
+            new SubGroupInfo("Database schema", "Result classes", "resultClasses"),
+        };
+
+        internal sealed class SubGroupInfo
+        {
+            public SubGroupInfo(string group, string title, string idSegment) { Group = group; Title = title; IdSegment = idSegment; }
+            public string Group { get; }
+            public string Title { get; }
+            public string IdSegment { get; }
+            /// <summary>"sqlToolsPlusPlus.schema.connection".</summary>
+            public string Id => GroupId(Group) + "." + IdSegment;
+        }
+
+        /// <summary>The sub-group with this title inside this group, or null.</summary>
+        public static SubGroupInfo FindSubGroup(string categoryName, string title)
+        {
+            foreach (var s in SubGroups)
+                if (string.Equals(s.Group, categoryName, StringComparison.Ordinal) && string.Equals(s.Title, title, StringComparison.Ordinal)) return s;
+            return null;
+        }
+
+        /// <summary>
+        /// Id of the page the old options dialog had (the GUID of the old DialogPage class). It is written as "legacyOptionPageId" on the
+        /// root category, so a link to the old page opens the new one. Visual Studio only needs the GUID, the page itself is gone.
+        /// </summary>
+        public const string LegacyOptionPageId = "c93c1776-dd41-4659-9fb0-973bb98d3867";
+
+        /// <summary>
+        /// A Tools-menu command shown as a button in a category of the page: the command (set GUID and numeric id) must exist in
+        /// SqlToolsPackage.vsct (a test checks it).
+        /// </summary>
+        internal sealed class CategoryCommand
+        {
+            public CategoryCommand(string categoryId, string text, string commandSet, int commandId) { CategoryId = categoryId; Text = text; CommandSet = commandSet; CommandId = commandId; }
+            public string CategoryId { get; }
+            public string Text { get; }
+            public string CommandSet { get; }
+            public int CommandId { get; }
+        }
+
+        /// <summary>The GUID of the command set of the package (same as SqlToolsPackage.CommandSetGuid and the vsct).</summary>
+        public const string CommandSetGuid = "4b1c9ced-6ce8-4776-b55b-c2067285b486";
+
+        /// <summary>Buttons on the page. Ids are SqlToolsPackage.CreateDbIniCommandId and RefreshSchemaCommandId.</summary>
+        public static readonly IReadOnlyList<CategoryCommand> Commands = new[]
+        {
+            new CategoryCommand(Root + ".schema.connection", "Create db.ini...", CommandSetGuid, 0x0101),
+            new CategoryCommand(Root + ".schema.connection", "Refresh schema", CommandSetGuid, 0x0100),
+        };
+
         /// <summary>The id of a group ("sqlToolsPlusPlus.detection"), or null when the [Category] text is not one of <see cref="Groups"/>.</summary>
         public static string GroupId(string categoryName)
         {

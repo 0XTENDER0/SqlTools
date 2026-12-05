@@ -12,6 +12,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution 
 		codebase.txt = codebase.txt
 		dump-codebase.ps1 = dump-codebase.ps1
 		LICENSE.md = LICENSE.md
+		PROJECT_MAP.md = PROJECT_MAP.md
 		README.md = README.md
 		TODO.md = TODO.md
 	EndProjectSection

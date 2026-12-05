@@ -36,6 +36,12 @@
           <ButtonText>Compare SQL schema...</ButtonText>
         </Strings>
       </Button>
+      <Button guid="guidSqlToolsCmdSet" id="ImportOldSettingsCommandId" priority="0x0500" type="Button">
+        <Parent guid="guidSqlToolsCmdSet" id="SqlToolsMenuGroup"/>
+        <Strings>
+          <ButtonText>Import SQL Tools settings from an older Visual Studio...</ButtonText>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
 
@@ -48,6 +54,7 @@
       <IDSymbol name="CreateDbIniCommandId" value="0x0101"/>
       <IDSymbol name="FindUsagesCommandId" value="0x0102"/>
       <IDSymbol name="CompareSchemaCommandId" value="0x0103"/>
+      <IDSymbol name="ImportOldSettingsCommandId" value="0x0104"/>
     </GuidSymbol>
   </Symbols>
 </CommandTable>
