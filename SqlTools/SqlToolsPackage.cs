@@ -1,9 +1,7 @@
 using Microsoft.VisualStudio;
-using Microsoft.VisualStudio.Settings;      // may hold SVsUnifiedSettingsManager (the service type of Unified Settings)
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 using Microsoft.VisualStudio.Threading;
-using Microsoft.VisualStudio.Utilities.UnifiedSettings;
 using SqlTools.Commands;
 using SqlTools.Detection;
 using SqlTools.Dialogs;
@@ -38,6 +36,12 @@ namespace SqlTools
     {
         /// <summary>SqlToolsPackage GUID string.</summary>
         public const string PackageGuidString = "60a3d331-7e46-46fe-b952-c0c02f3cceb3";
+
+        // VS exposes this service by GUID but does not publish its marker interface in the SDK.
+        [Guid("e3684f31-344e-42ea-9047-b620fdc7ac25")]
+        private interface SVsUnifiedSettingsManager
+        {
+        }
 
         /// <summary>Command set GUID (must match SqlToolsPackage.vsct).</summary>
         public static readonly Guid CommandSetGuid = new("4b1c9ced-6ce8-4776-b55b-c2067285b486");
