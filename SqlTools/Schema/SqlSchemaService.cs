@@ -64,7 +64,7 @@ namespace SqlTools.Schema
             {
                 if (!string.IsNullOrEmpty(documentDirectory))
                 {
-                    string file = FindSchemaFile(documentDirectory);
+                    string file = FindSchemaFileCached(documentDirectory);
                     if (file != null)
                     {
                         var fromFile = LoadFile(file);
@@ -82,7 +82,7 @@ namespace SqlTools.Schema
 
         // ------------------------------------------------------------------------- schema file
 
-        private string FindSchemaFile(string directory)
+        private string FindSchemaFileCached(string directory)
         {
             var now = DateTime.UtcNow;
             if (_dirs.TryGetValue(directory, out var cached) && now - cached.CheckedUtc < TimeSpan.FromSeconds(10))
